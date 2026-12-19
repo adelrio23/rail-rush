@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Rail Rush: Sky Runner</title>
+  <link rel="icon" href="data:," />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <!-- Shared inline SVG gradient definitions (always active across all screens/modals) -->
+  <svg width="0" height="0" style="position:absolute;pointer-events:none" aria-hidden="true">
+    <defs>
+      <linearGradient id="rr-gold" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="#FFF5A5" />
+        <stop offset="48%" stop-color="#FFD13B" />
+        <stop offset="100%" stop-color="#E87A00" />
+      </linearGradient>
+      <linearGradient id="rr-cyan" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="#A6FFFF" />
+        <stop offset="50%" stop-color="#22F2FF" />
+        <stop offset="100%" stop-color="#008CFF" />
+      </linearGradient>
+      <linearGradient id="rr-pink" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="#FFA6F0" />
+        <stop offset="50%" stop-color="#FF4FD8" />
+        <stop offset="100%" stop-color="#9B1BFF" />
+      </linearGradient>
+      <linearGradient id="rr-sunset" x1="0%" y1="0%" x2="0%" y2="100%">
+        <stop offset="0%" stop-color="#FFE66D" />
+        <stop offset="50%" stop-color="#FF6B4A" />
+        <stop offset="100%" stop-color="#FF2E93" />
+      </linearGradient>
+      <linearGradient id="rr-mint" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="#B8FFDC" />
+        <stop offset="55%" stop-color="#3BFF9C" />
+        <stop offset="100%" stop-color="#00B87C" />
+      </linearGradient>
+    </defs>
+  </svg>
+
+  <div id="app">
+    <canvas id="game-canvas" aria-label="Rail Rush Sky Runner"></canvas>
+
+    <!-- HOME SCREEN OVERLAY -->
+    <div id="home-screen" class="screen active">
+      <div class="top-bar">
+        <button id="btn-home-coins" class="coin-pill" type="button" aria-label="Open Shop">
+          <svg class="ic-coin" viewBox="0 0 28 28"><circle cx="14" cy="14" r="12" fill="url(#rr-gold)" stroke="#FFF7C2" stroke-width="2"/><polygon points="14,6 17,12 22,14 17,16 14,22 11,16 6,14 11,12" fill="#FFF8D6" opacity="0.9"/></svg>
+          <span id="home-coin-val">150</span>
+          <span class="pill-plus">+</span>
+        </button>
+        <div class="top-actions">
+          <button id="btn-home-help" class="icon-btn" type="button" aria-label="How to Play">
+            <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M9.6 9.2a2.5 2.5 0 0 1 4.8.9c0 1.6-2.4 2-2.4 3.4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><circle cx="12" cy="17.2" r="1.3" fill="currentColor"/></svg>
+          </button>
+          <button id="btn-home-settings" class="icon-btn" type="button" aria-label="Settings">
+            <svg viewBox="0 0 24 24"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zm8.2 2.4l-1.6-.4a6.8 6.8 0 0 0-.6-1.5l.9-1.4a1 1 0 0 0-.1-1.2l-1.1-1.1a1 1 0 0 0-1.2-.1l-1.4.9a6.8 6.8 0 0 0-1.5-.6l-.4-1.6A1 1 0 0 0 12.4 3h-1.6a1 1 0 0 0-1 .8l-.4 1.6a6.8 6.8 0 0 0-1.5.6l-1.4-.9a1 1 0 0 0-1.2.1L4.2 6.3a1 1 0 0 0-.1 1.2l.9 1.4c-.3.5-.5 1-.6 1.5l-1.6.4a1 1 0 0 0-.8 1v1.6a1 1 0 0 0 .8 1l1.6.4c.1.5.3 1 .6 1.5l-.9 1.4a1 1 0 0 0 .1 1.2l1.1 1.1a1 1 0 0 0 1.2.1l1.4-.9c.5.3 1 .5 1.5.6l.4 1.6a1 1 0 0 0 1 .8h1.6a1 1 0 0 0 1-.8l.4-1.6c.5-.1 1-.3 1.5-.6l1.4.9a1 1 0 0 0 1.2-.1l1.1-1.1a1 1 0 0 0 .1-1.2l-.9-1.4c.3-.5.5-1 .6-1.5l1.6-.4a1 1 0 0 0 .8-1v-1.6a1 1 0 0 0-.8-1z" fill="currentColor"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="hero-brand">
+        <div class="brand-badge">SKY RUNNER</div>
+        <h1 class="brand-title">RAIL RUSH</h1>
+        <div class="best-chip">
+          <svg viewBox="0 0 24 24" class="ic-sm"><path d="M5 17L3 7l5 4 4-6 4 6 5-4-2 10H5z" fill="url(#rr-gold)"/></svg>
+          <span>BEST</span>
+          <strong id="home-best-val">0</strong>
+        </div>
+      </div>
+
+      <div class="home-bottom">
+        <button id="btn-play" class="btn-play-main" type="button">
+          <svg viewBox="0 0 24 24" class="ic-play"><polygon points="6,4 21,12 6,20" fill="#160A2B"/></svg>
+          <span>PLAY NOW</span>
+        </button>
+
+        <div class="home-nav">
+          <button id="btn-open-garage" class="nav-tile" type="button">
+            <svg viewBox="0 0 28 28"><path d="M14 4l8 4v6c0 5-3.4 8.7-8 10-4.6-1.3-8-5-8-10V8l8-4z" fill="url(#rr-cyan)"/><circle cx="14" cy="13" r="3.2" fill="#0B0B24"/></svg>
+            <span>GARAGE</span>
+          </button>
+          <button id="btn-open-daily" class="nav-tile" type="button">
+            <span id="daily-dot" class="notif-dot"></span>
+            <svg viewBox="0 0 28 28"><rect x="4" y="6" width="20" height="17" rx="4" fill="url(#rr-sunset)"/><rect x="4" y="6" width="20" height="6" rx="3" fill="#FFF3C4" opacity="0.35"/><path d="M9 3v5M19 3v5" stroke="#FFF6D6" stroke-width="2.4" stroke-linecap="round"/><polygon points="14,13 15.5,16 19,16.4 16.4,18.7 17.2,22 14,20.3 10.8,22 11.6,18.7 9,16.4 12.5,16" fill="#FFF8D6"/></svg>
+            <span>DAILY</span>
+          </button>
+          <button id="btn-open-shop" class="nav-tile" type="button">
+            <svg viewBox="0 0 28 28"><path d="M6 10h16l-1.5 13H7.5L6 10z" fill="url(#rr-gold)"/><path d="M10 10V8a4 4 0 0 1 8 0v2" fill="none" stroke="#FFF6C4" stroke-width="2.4" stroke-linecap="round"/><circle cx="14" cy="16.5" r="2.8" fill="#5A2800" opacity="0.5"/></svg>
+            <span>SHOP</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- IN-RUN HUD -->
+    <div id="hud-screen" class="screen">
+      <div class="hud-top">
+        <div class="hud-left">
+          <div class="score-box">
+            <div class="score-row">
+              <span id="hud-score">0</span>
+              <span id="hud-mult" class="mult-badge">x1</span>
+            </div>
+            <div class="fever-wrap" aria-label="Fever Charge">
+              <div class="fever-label">FEVER</div>
+              <div class="fever-bar"><div id="hud-fever-fill" class="fever-fill"></div></div>
+            </div>
+          </div>
+          <div id="hud-combo" class="combo-pill hidden">x2 COMBO</div>
+        </div>
+
+        <div class="hud-right">
+          <div class="coin-pill compact">
+            <svg class="ic-coin" viewBox="0 0 28 28"><circle cx="14" cy="14" r="12" fill="url(#rr-gold)" stroke="#FFF7C2" stroke-width="2"/><polygon points="14,6 17,12 22,14 17,16 14,22 11,16 6,14 11,12" fill="#FFF8D6"/></svg>
+            <span id="hud-coins">0</span>
+          </div>
+          <button id="btn-pause" class="icon-btn" type="button" aria-label="Pause">
+            <svg viewBox="0 0 24 24"><rect x="6" y="5" width="4.5" height="14" rx="1.6" fill="currentColor"/><rect x="13.5" y="5" width="4.5" height="14" rx="1.6" fill="currentColor"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <div id="hud-active-buffs" class="active-buffs"></div>
+
+      <div id="hud-toast" class="hud-toast hidden"></div>
+
+      <!-- INTERACTIVE ONBOARDING CUE (non-blocking, auto-advances) -->
+      <div id="tutorial-banner" class="tutorial-banner hidden" role="status">
+        <div id="tutorial-arrow" class="tutorial-arrow"></div>
+        <div id="tutorial-cue" class="tutorial-cue">Swipe Left or Right to Switch</div>
+      </div>
+
+      <!-- PERSISTENT POWER-UP TRAY -->
+      <div class="powerup-tray">
+        <button id="btn-pwr-shield" class="pwr-btn" type="button" data-pwr="shield" aria-label="Hoverboard Shield">
+          <svg viewBox="0 0 28 28"><path d="M14 3l9 4v6.5c0 5.3-3.8 9.7-9 11.5-5.2-1.8-9-6.2-9-11.5V7l9-4z" fill="url(#rr-cyan)"/><path d="M14 7l5 2.3v4.2c0 3.2-2.2 5.9-5 7-2.8-1.1-5-3.8-5-7V9.3L14 7z" fill="#0A1B3D" opacity="0.45"/></svg>
+          <span class="pwr-name">SHIELD</span>
+          <span id="pwr-shield-tag" class="pwr-tag">x2</span>
+        </button>
+        <button id="btn-pwr-magnet" class="pwr-btn" type="button" data-pwr="magnet" aria-label="Coin Magnet">
+          <svg viewBox="0 0 28 28"><path d="M7 6h5v9a2 2 0 0 0 4 0V6h5v9a7 7 0 0 1-14 0V6z" fill="url(#rr-pink)"/><rect x="7" y="5" width="5" height="3.5" rx="1" fill="#E8F9FF"/><rect x="16" y="5" width="5" height="3.5" rx="1" fill="#E8F9FF"/></svg>
+          <span class="pwr-name">MAGNET</span>
+          <span id="pwr-magnet-tag" class="pwr-tag">x1</span>
+        </button>
+        <button id="btn-pwr-jet" class="pwr-btn" type="button" data-pwr="jet" aria-label="Jet Boost">
+          <svg viewBox="0 0 28 28"><path d="M14 3c4 3 6 7.5 6 12l-6 4-6-4c0-4.5 2-9 6-12z" fill="url(#rr-sunset)"/><circle cx="14" cy="11.5" r="2.6" fill="#FFF7D6"/><path d="M11 20l3 5 3-5z" fill="url(#rr-cyan)"/></svg>
+          <span class="pwr-name">JET</span>
+          <span id="pwr-jet-tag" class="pwr-tag">x1</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- PAUSE MODAL -->
+    <div id="modal-pause" class="modal hidden" role="dialog" aria-modal="true">
+      <div class="modal-card compact-card">
+        <h2 class="modal-title">PAUSED</h2>
+        <div class="modal-stack">
+          <button id="btn-resume" class="btn-primary" type="button">RESUME RUN</button>
+          <button id="btn-pause-restart" class="btn-secondary" type="button">RESTART</button>
+          <button id="btn-pause-help" class="btn-ghost" type="button">HOW TO PLAY</button>
+          <button id="btn-pause-home" class="btn-ghost" type="button">HOME</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- REVIVE / CONTINUE MODAL -->
+    <div id="modal-revive" class="modal hidden" role="dialog" aria-modal="true">
+      <div class="modal-card revive-card">
+        <div class="revive-eyebrow">SO CLOSE!</div>
+        <h2 class="modal-title">KEEP RUNNING?</h2>
+        <p id="revive-stats" class="revive-sub">0m reached · Keep your combo alive!</p>
+        <div class="modal-stack">
+          <button id="btn-revive-ad" class="btn-mint" type="button">
+            <svg viewBox="0 0 24 24" class="ic-btn"><polygon points="6,4 20,12 6,20" fill="#082419"/></svg>
+            <span>FREE REVIVE (WATCH AD)</span>
+          </button>
+          <button id="btn-revive-coins" class="btn-primary" type="button">
+            <svg viewBox="0 0 28 28" class="ic-btn"><circle cx="14" cy="14" r="11" fill="url(#rr-gold)" stroke="#FFF7C2" stroke-width="2"/></svg>
+            <span>CONTINUE · 80 COINS</span>
+          </button>
+          <button id="btn-revive-shop" class="btn-secondary hidden" type="button">GET COINS IN SHOP</button>
+          <button id="btn-revive-skip" class="btn-text" type="button">No Thanks</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- GAME OVER / RUN SUMMARY MODAL -->
+    <div id="modal-gameover" class="modal hidden" role="dialog" aria-modal="true">
+      <div class="modal-card summary-card">
+        <div id="go-newbest" class="newbest-pill hidden">NEW HIGH SCORE!</div>
+        <h2 class="modal-title">RUN COMPLETE</h2>
+        <div class="summary-grid">
+          <div class="stat-tile">
+            <span class="stat-lbl">SCORE</span>
+            <strong id="go-score">0</strong>
+          </div>
+          <div class="stat-tile">
+            <span class="stat-lbl">DISTANCE</span>
+            <strong id="go-dist">0m</strong>
+          </div>
+          <div class="stat-tile">
+            <span class="stat-lbl">COINS</span>
+            <strong id="go-coins">+0</strong>
+          </div>
+          <div class="stat-tile">
+            <span class="stat-lbl">BEST</span>
+            <strong id="go-best">0</strong>
+          </div>
+        </div>
+        <div class="modal-stack">
+          <button id="btn-double-coins" class="btn-mint" type="button">
+            <svg viewBox="0 0 24 24" class="ic-btn"><polygon points="6,4 20,12 6,20" fill="#082419"/></svg>
+            <span>2X COINS (WATCH AD)</span>
+          </button>
+          <button id="btn-restart" class="btn-primary" type="button">RUN AGAIN</button>
+          <div class="btn-row-2">
+            <button id="btn-go-garage" class="btn-secondary" type="button">GARAGE</button>
+            <button id="btn-go-shop" class="btn-secondary" type="button">SHOP</button>
+          </div>
+          <button id="btn-go-home" class="btn-text" type="button">Back to Home</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- SHOP MODAL (StoreKit 2 IAP + Rewarded Ad) -->
+    <div id="modal-shop" class="modal hidden" role="dialog" aria-modal="true">
+      <div class="modal-card tall-card">
+        <div class="modal-header">
+          <h2 class="modal-title">SKY SHOP</h2>
+          <div class="coin-pill compact">
+            <svg class="ic-coin" viewBox="0 0 28 28"><circle cx="14" cy="14" r="12" fill="url(#rr-gold)" stroke="#FFF7C2" stroke-width="2"/></svg>
+            <span id="shop-coin-val">150</span>
+          </div>
+          <button class="close-btn" data-close="modal-shop" type="button" aria-label="Close Shop">
+            <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>
+          </button>
+        </div>
+        <div id="shop-list" class="scroll-list"></div>
+        <div class="modal-footer">
+          <button id="btn-restore-shop" class="btn-ghost" type="button">Restore Purchases</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- GARAGE / SKINS MODAL -->
+    <div id="modal-garage" class="modal hidden" role="dialog" aria-modal="true">
+      <div class="modal-card tall-card">
+        <div class="modal-header">
+          <h2 class="modal-title">SKY GARAGE</h2>
+          <div class="coin-pill compact">
+            <svg class="ic-coin" viewBox="0 0 28 28"><circle cx="14" cy="14" r="12" fill="url(#rr-gold)" stroke="#FFF7C2" stroke-width="2"/></svg>
+            <span id="garage-coin-val">150</span>
+          </div>
+          <button class="close-btn" data-close="modal-garage" type="button" aria-label="Close Garage">
+            <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>
+          </button>
+        </div>
+        <div class="tab-bar">
+          <button id="tab-runners" class="tab-btn active" type="button">RUNNERS</button>
+          <button id="tab-boards" class="tab-btn" type="button">HOVERBOARDS</button>
+        </div>
+        <div id="garage-list" class="scroll-list"></div>
+      </div>
+    </div>
+
+    <!-- DAILY REWARDS MODAL -->
+    <div id="modal-daily" class="modal hidden" role="dialog" aria-modal="true">
+      <div class="modal-card tall-card">
+        <div class="modal-header">
+          <h2 class="modal-title">DAILY STREAK</h2>
+          <button class="close-btn" data-close="modal-daily" type="button" aria-label="Close Daily">
+            <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>
+          </button>
+        </div>
+        <p id="daily-sub" class="modal-sub">Come back every day for bigger coin &amp; shield rewards!</p>
+        <div id="daily-grid" class="daily-grid"></div>
+        <div class="modal-footer">
+          <button id="btn-claim-daily" class="btn-primary" type="button">CLAIM REWARD</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- SETTINGS MODAL -->
+    <div id="modal-settings" class="modal hidden" role="dialog" aria-modal="true">
+      <div class="modal-card compact-card">
+        <div class="modal-header">
+          <h2 class="modal-title">SETTINGS</h2>
+          <button class="close-btn" data-close="modal-settings" type="button" aria-label="Close Settings">
+            <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>
+          </button>
+        </div>
+        <div class="settings-list">
+          <button id="toggle-sound" class="setting-row" type="button"><span>Sound Effects</span><strong id="val-sound">ON</strong></button>
+          <button id="toggle-haptics" class="setting-row" type="button"><span>Haptics</span><strong id="val-haptics">ON</strong></button>
+          <button id="toggle-motion" class="setting-row" type="button"><span>Reduce Motion</span><strong id="val-motion">OFF</strong></button>
+        </div>
+        <div class="modal-stack">
+          <button id="btn-restore-settings" class="btn-secondary" type="button">Restore Purchases</button>
+          <button id="btn-replay-tutorial" class="btn-ghost" type="button">Replay Swipe Tutorial</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- HOW TO PLAY MODAL -->
+    <div id="modal-help" class="modal hidden" role="dialog" aria-modal="true">
+      <div class="modal-card compact-card">
+        <div class="modal-header">
+          <h2 class="modal-title">HOW TO PLAY</h2>
+          <button class="close-btn" data-close="modal-help" type="button" aria-label="Close Help">
+            <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>
+          </button>
+        </div>
+        <div class="help-cards">
+          <div class="help-row">
+            <div class="help-icon"><svg viewBox="0 0 28 28"><path d="M4 14h20M9 9l-5 5 5 5M19 9l5 5-5 5" fill="none" stroke="url(#rr-cyan)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+            <div><strong>Swipe Left / Right</strong><p>Switch across the 3 elevated sky-rails.</p></div>
+          </div>
+          <div class="help-row">
+            <div class="help-icon"><svg viewBox="0 0 28 28"><path d="M14 23V5M8 11l6-6 6 6" fill="none" stroke="url(#rr-gold)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+            <div><strong>Swipe Up</strong><p>Vault over neon hurdles and grab coin arcs.</p></div>
+          </div>
+          <div class="help-row">
+            <div class="help-icon"><svg viewBox="0 0 28 28"><path d="M14 5v18M8 17l6 6 6-6" fill="none" stroke="url(#rr-pink)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+            <div><strong>Swipe Down</strong><p>Roll under sky-arches or fast-fall slam from mid-air.</p></div>
+          </div>
+          <div class="help-row">
+            <div class="help-icon"><svg viewBox="0 0 28 28"><path d="M15 3L6 16h7l-1 9 10-13h-7z" fill="url(#rr-sunset)"/></svg></div>
+            <div><strong>Fever Overdrive</strong><p>Chain coins &amp; close calls to smash obstacles at 2x score!</p></div>
+          </div>
+        </div>
+        <button class="btn-primary" data-close="modal-help" type="button">GOT IT!</button>
+      </div>
+    </div>
+
+    <div id="global-toast" class="global-toast hidden"></div>
+  </div>
+
+  <script type="module" src="game.js"></script>
+</body>
+</html>

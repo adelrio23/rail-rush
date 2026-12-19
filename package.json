@@ -1,0 +1,12 @@
+{
+  "name": "rail-rush",
+  "version": "1.0.0",
+  "description": "Rail Rush: Sky Runner — 3-lane neon-sunset sky-rail endless runner for iPhone & iPad",
+  "type": "module",
+  "scripts": {
+    "test": "node test/engine.test.mjs && node test/sim.mjs",
+    "sync:web": "node ios-app/scripts/sync-web.mjs",
+    "serve": "python3 -m http.server 8768 --directory src"
+  },
+  "private": true
+}

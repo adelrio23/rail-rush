@@ -1,0 +1,15 @@
+{
+  "appId": "com.riverdevelopment.railrush",
+  "appName": "Rail Rush",
+  "webDir": "www",
+  "backgroundColor": "#0D0722",
+  "loggingBehavior": "none",
+  "ios": {
+    "contentInset": "never",
+    "backgroundColor": "#0D0722",
+    "allowsLinkPreview": false,
+    "scrollEnabled": false,
+    "preferredContentMode": "mobile",
+    "webContentsDebuggingEnabled": false
+  }
+}
