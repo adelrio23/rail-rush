@@ -149,7 +149,7 @@ async function runBlind(label, width, height, dpr) {
   await page.click('[data-buy="com.riverdevelopment.railrush.coins_small"]');
   await page.waitForTimeout(150);
   const coinsAfterBuy = Number(await page.locator('#shop-coin-val').textContent());
-  assert.ok(coinsAfterBuy >= 380, `${label}: coins credited after purchase (${coinsAfterBuy})`);
+  assert.ok(coinsAfterBuy >= 365, `${label}: coins credited after purchase (${coinsAfterBuy})`);
 
   // Reload and confirm tutorialSeen + coin balance persisted
   await page.reload({ waitUntil: 'networkidle' });

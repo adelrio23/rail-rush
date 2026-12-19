@@ -1,9 +1,12 @@
 // Rail Rush — Google AdMob (@capacitor-community/admob ^9.1.0) wrapper
 // Ad pacing rules (Studio KB):
 // - No banner ads
-// - Ad-free onboarding: no interstitials in first 2 completed runs OR first 75s of session
-// - Interstitial cap: max 1 per 3 completed runs AND >= 45s cooldown
-// - Watching a rewarded ad resets the interstitial cooldown & run counter
+// - §16 first-ever interstitial: >= 3 lifetime completed runs AND >= 3 min (180s) lifetime session time
+// - §16 later sessions: 75s warm-up before any interstitial
+// - §16 frequency: max 1 per 3 completed runs AND >= 120s since last interstitial
+// - §16 session cap: max 3 interstitials per session
+// - §16 rewarded protection: no interstitial for 120s AND 2 completed runs after any rewarded ad
+// - Interstitials only after Game Over / Run Summary (never before the Revive choice)
 // - Remove Ads permanently disables interstitials while keeping opt-in rewarded ads available
 // - NEVER show HTML placeholder ads on native iOS
 
@@ -29,22 +32,65 @@ export const ADMOB_IOS = {
 };
 
 export const AD_POLICY = {
-  MIN_RUNS_BEFORE_INTERSTITIAL: 2,
-  MIN_SESSION_MS_BEFORE_INTERSTITIAL: 75000,
+  // First-ever interstitial (lifetime)
+  FIRST_MIN_RUNS: 3,
+  FIRST_MIN_PLAY_MS: 180000,
+  // Later sessions warm-up
+  LATER_SESSION_WARMUP_MS: 75000,
+  // Frequency
   RUNS_PER_INTERSTITIAL: 3,
-  INTERSTITIAL_COOLDOWN_MS: 45000,
+  INTERSTITIAL_COOLDOWN_MS: 120000,
+  // Session cap
+  MAX_INTERSTITIALS_PER_SESSION: 3,
+  // Rewarded protection
+  POST_REWARDED_COOLDOWN_MS: 120000,
+  POST_REWARDED_MIN_RUNS: 2,
 };
+
+const LIFETIME_KEY = 'space_runner_ad_lifetime_v1';
+
+function loadLifetime() {
+  try {
+    if (typeof localStorage === 'undefined') return null;
+    const raw = localStorage.getItem(LIFETIME_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch (_) {
+    return null;
+  }
+}
+
+export function saveLifetime(state = adState) {
+  try {
+    if (typeof localStorage === 'undefined') return;
+    localStorage.setItem(LIFETIME_KEY, JSON.stringify({
+      runs: state.lifetimeRuns,
+      playMs: lifetimePlayMs(state),
+      interstitialsShown: state.lifetimeInterstitials,
+    }));
+  } catch (_) {}
+}
+
+function lifetimePlayMs(state, nowMs = Date.now()) {
+  return (state.lifetimePlayBaseMs || 0) + Math.max(0, nowMs - state.sessionStartMs);
+}
 
 let initialized = false;
 let interstitialReady = false;
 let rewardedReady = false;
 let adsRemoved = false;
 
+const _lt = loadLifetime() || {};
 export const adState = {
   sessionStartMs: Date.now(),
-  completedRuns: 0,
-  runsSinceLastInterstitial: 0,
+  completedRuns: 0, // this session
+  runsSinceLastInterstitial: 99, // allow first eligible interstitial once gates pass
   lastInterstitialMs: 0,
+  interstitialsThisSession: 0,
+  lastRewardedMs: 0,
+  runsSinceRewarded: 99,
+  lifetimeRuns: Number(_lt.runs) || 0,
+  lifetimePlayBaseMs: Number(_lt.playMs) || 0,
+  lifetimeInterstitials: Number(_lt.interstitialsShown) || 0,
 };
 
 export function isNativeIOS() {
@@ -64,31 +110,65 @@ export function isAdsRemoved() {
   return adsRemoved;
 }
 
-export function canShowInterstitial(state = adState, nowMs = Date.now(), removed = adsRemoved) {
-  if (removed) return false;
-  if (state.completedRuns < AD_POLICY.MIN_RUNS_BEFORE_INTERSTITIAL) return false;
-  if (nowMs - state.sessionStartMs < AD_POLICY.MIN_SESSION_MS_BEFORE_INTERSTITIAL) return false;
-  if (state.runsSinceLastInterstitial < AD_POLICY.RUNS_PER_INTERSTITIAL) return false;
-  if (state.lastInterstitialMs > 0 && nowMs - state.lastInterstitialMs < AD_POLICY.INTERSTITIAL_COOLDOWN_MS) {
-    return false;
+export function interstitialBlockReason(state = adState, nowMs = Date.now(), removed = adsRemoved) {
+  if (removed) return 'ads_removed';
+  if (state.interstitialsThisSession >= AD_POLICY.MAX_INTERSTITIALS_PER_SESSION) return 'session_cap';
+  if (state.lifetimeInterstitials === 0) {
+    // First-ever interstitial: >= 3 lifetime runs AND >= 3 minutes
+    if (state.lifetimeRuns < AD_POLICY.FIRST_MIN_RUNS) return 'first_runs';
+    if (lifetimePlayMs(state, nowMs) < AD_POLICY.FIRST_MIN_PLAY_MS) return 'first_playtime';
+  } else if (nowMs - state.sessionStartMs < AD_POLICY.LATER_SESSION_WARMUP_MS) {
+    return 'session_warmup';
   }
-  return true;
+  if (state.runsSinceLastInterstitial < AD_POLICY.RUNS_PER_INTERSTITIAL) return 'runs_since_interstitial';
+  if (state.lastInterstitialMs > 0 && nowMs - state.lastInterstitialMs < AD_POLICY.INTERSTITIAL_COOLDOWN_MS) {
+    return 'interstitial_cooldown';
+  }
+  if (state.lastRewardedMs > 0) {
+    if (nowMs - state.lastRewardedMs < AD_POLICY.POST_REWARDED_COOLDOWN_MS) return 'post_rewarded_cooldown';
+    if (state.runsSinceRewarded < AD_POLICY.POST_REWARDED_MIN_RUNS) return 'post_rewarded_runs';
+  }
+  return null;
 }
 
+export function canShowInterstitial(state = adState, nowMs = Date.now(), removed = adsRemoved) {
+  return interstitialBlockReason(state, nowMs, removed) === null;
+}
 export function recordRunCompleted(state = adState) {
   state.completedRuns += 1;
+  state.lifetimeRuns += 1;
   state.runsSinceLastInterstitial += 1;
+  state.runsSinceRewarded += 1;
+  saveLifetime(state);
 }
 
-export function resetInterstitialCooldown(state = adState, nowMs = Date.now()) {
+// Called when an interstitial was actually shown (or counted in web preview cadence).
+export function markInterstitialShown(state = adState, nowMs = Date.now()) {
   state.lastInterstitialMs = nowMs;
   state.runsSinceLastInterstitial = 0;
+  state.interstitialsThisSession += 1;
+  state.lifetimeInterstitials += 1;
+  saveLifetime(state);
 }
 
+// §16: watching any rewarded ad opens a 120s (+2 runs) interstitial suppression window.
+export function noteRewardedWatched(state = adState, nowMs = Date.now()) {
+  state.lastRewardedMs = nowMs;
+  state.runsSinceRewarded = 0;
+}
+
+// Back-compat alias (kept for older callers): treated as a rewarded-ad suppression mark.
+export function resetInterstitialCooldown(state = adState, nowMs = Date.now()) {
+  noteRewardedWatched(state, nowMs);
+}
 export async function initAds() {
   if (initialized) return;
   initialized = true;
   adState.sessionStartMs = Date.now();
+  if (typeof window !== 'undefined') {
+    window.addEventListener('pagehide', () => saveLifetime(adState));
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saveLifetime(adState); });
+  }
 
   const A = getPlugin();
   if (!isNativeIOS() || !A) return;
@@ -170,7 +250,7 @@ export async function maybeShowInterstitial() {
   const A = getPlugin();
   if (!isNativeIOS() || !A) {
     // Web preview: never show fake HTML ad overlays; just mark cadence
-    resetInterstitialCooldown(adState, now);
+    markInterstitialShown(adState, now);
     return false;
   }
 
@@ -184,7 +264,7 @@ export async function maybeShowInterstitial() {
     setAdMuted(true);
     await A.showInterstitial();
     interstitialReady = false;
-    resetInterstitialCooldown(adState, Date.now());
+    markInterstitialShown(adState, Date.now());
     return true;
   } catch (_) {
     setAdMuted(false);
@@ -198,7 +278,7 @@ export async function showRewardedAd() {
   const A = getPlugin();
   if (!isNativeIOS() || !A) {
     // Web / Playwright QA preview: grant reward cleanly and reset cooldown
-    resetInterstitialCooldown(adState, Date.now());
+    noteRewardedWatched(adState, Date.now());
     return { rewarded: true, preview: true };
   }
 
@@ -214,7 +294,7 @@ export async function showRewardedAd() {
     rewardedReady = false;
     preloadRewarded();
     const earned = !!(res && (res.amount > 0 || res.type));
-    if (earned) resetInterstitialCooldown(adState, Date.now());
+    if (earned) noteRewardedWatched(adState, Date.now());
     return { rewarded: earned };
   } catch (_) {
     setAdMuted(false);

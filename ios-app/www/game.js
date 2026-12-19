@@ -751,9 +751,9 @@ function renderShop() {
       <div class="card-art">${SHOP_ART.free_ad}</div>
       <div class="card-info">
         <h3>Free Star Coins</h3>
-        <p>Watch a short video for +75 Coins.</p>
+        <p>Watch a short video for +35 Coins.</p>
       </div>
-      <button class="card-cta mint" data-free-ad="1">+75 FREE</button>
+      <button class="card-cta mint" data-free-ad="1">+35 FREE</button>
     </div>
   `);
 
@@ -1188,12 +1188,12 @@ document.getElementById('shop-list').addEventListener('click', async (e) => {
   if (freeBtn) {
     const res = await showRewardedAd();
     if (res.rewarded) {
-      save.coins += 75;
+      save.coins += 35; // §14 shop rewarded ad payout
       persistSave();
       syncHomeUI();
       renderShop();
       sfxReward();
-      showGlobalToast('+75 Free Coins!');
+      showGlobalToast('+35 Free Coins!');
     }
   }
 });

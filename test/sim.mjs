@@ -1,5 +1,5 @@
 // Automated 50-run playable simulation for Space Runner: Warp Rush (Build 5)
-import { RailRushEngine, createDefaultSave, getBaseSpeedForDistance, SPEED_CURVE } from '../src/engine.js';
+import { RailRushEngine, createDefaultSave, getBaseSpeedForDistance, SPEED_CURVE, ECONOMY, RUNNERS, HOVERBOARDS } from '../src/engine.js';
 
 function verifySpeedCurve() {
   let prev = getBaseSpeedForDistance(0);
@@ -83,8 +83,24 @@ function runSim(runs = 50, targetSec = 40) {
 
   console.log(`[sim] Speed curve OK: ${curveSummary}`);
   console.log(`[sim] ${runs} cosmic runs @ ${targetSec}s: ${completed}/${runs} survived (${Math.round((completed / runs) * 100)}%), avg dist ${Math.round(totalDist / runs)}m, max dist ${Math.round(maxDist)}m, avg wallet coins/run ${(totalCoins / runs).toFixed(1)} (min ${minWallet}, max ${maxWallet}), avg pickups ${Math.round(totalPickups / runs)}, slingshots=${totalSlingshots}, fevers=${feverCount}, maxSector=${maxSector}, nanErrors=${nanErrors}`);
-  if (maxWallet > 40 || totalCoins / runs > 25) {
-    console.error('[sim] FAIL: §14 run wallet payout too high');
+  const avg = totalCoins / runs;
+  const runsPerRevive = ECONOMY.REVIVE_COST / avg;
+  const cheapestBooster = Math.min(ECONOMY.SHIELD_COST, ECONOMY.MAGNET_COST, ECONOMY.JET_COST);
+  const runsPerBooster = cheapestBooster / avg;
+  const cheapestCosmetic = Math.min(...RUNNERS.map((r) => r.cost).filter((c) => c > 0), ...HOVERBOARDS.map((b) => b.cost).filter((c) => c > 0));
+  const starter = createDefaultSave();
+  const starterBoosters = Object.values(starter.stock).reduce((a, b) => a + b, 0);
+  console.log(`[sim] §14 tightened gate: starter=${starter.coins}c, starterBoosters=${starterBoosters}, avg/run=${avg.toFixed(1)}, max/run=${maxWallet}, cap=${ECONOMY.RUN_WALLET_CAP}, revive=${ECONOMY.REVIVE_COST} -> runs/coinRevive=${runsPerRevive.toFixed(1)}, cheapestBooster=${cheapestBooster} -> runs/booster=${runsPerBooster.toFixed(1)}, cheapestCosmetic=${cheapestCosmetic}`);
+  const fails = [];
+  if (starter.coins > 20) fails.push('starter > 20');
+  if (starterBoosters > 1) fails.push('> 1 starter booster');
+  if (avg > 12) fails.push('avg/run > 12');
+  if (maxWallet > 18 || ECONOMY.RUN_WALLET_CAP > 20) fails.push('cap > 18');
+  if (runsPerRevive < 10) fails.push('runs/coinRevive < 10');
+  if (runsPerBooster < 7) fails.push('runs/booster < 7');
+  if (cheapestCosmetic < 400) fails.push('cheapest cosmetic < 400');
+  if (fails.length) {
+    console.error('[sim] FAIL: §14 tightened gate: ' + fails.join(', '));
     process.exit(1);
   }
   if (nanErrors > 0 || completed < runs * 0.78) {

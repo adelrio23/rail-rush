@@ -2,27 +2,27 @@
 
 export const RUNNERS = [
   { id: 'astronaut', name: 'Astronaut', rarity: 'STARTER', cost: 0, primary: '#F4F8FF', secondary: '#22F2FF', visor: '#102A5C', suit: '#E6EEFA', jet: '#22F2FF', tagline: 'Orbital EVA Explorer' },
-  { id: 'alien', name: 'Alien', rarity: 'RARE', cost: 350, primary: '#44FF9A', secondary: '#9B4DFF', visor: '#0A1828', suit: '#2B1458', jet: '#3BFF9C', tagline: 'Nebula Bio-Tech Scout' },
-  { id: 'droid', name: 'Cyber Droid', rarity: 'RARE', cost: 700, primary: '#B8D4F0', secondary: '#00E5FF', visor: '#FF3B7A', suit: '#24344D', jet: '#00E5FF', tagline: 'Chrome Optic Android' },
-  { id: 'captain', name: 'Star Captain', rarity: 'EPIC', cost: 1250, primary: '#FF4566', secondary: '#FFD13B', visor: '#7BF8FF', suit: '#251052', jet: '#FF5A2E', tagline: 'Fleet Ion Commander' },
-  { id: 'gold', name: 'Gold Suit', rarity: 'LEGENDARY', cost: 2500, primary: '#FFD644', secondary: '#FFF6C4', visor: '#1A1038', suit: '#E89B10', jet: '#FFE47A', tagline: 'Solar Prestige Legend' },
+  { id: 'alien', name: 'Alien', rarity: 'RARE', cost: 400, primary: '#44FF9A', secondary: '#9B4DFF', visor: '#0A1828', suit: '#2B1458', jet: '#3BFF9C', tagline: 'Nebula Bio-Tech Scout' },
+  { id: 'droid', name: 'Cyber Droid', rarity: 'RARE', cost: 900, primary: '#B8D4F0', secondary: '#00E5FF', visor: '#FF3B7A', suit: '#24344D', jet: '#00E5FF', tagline: 'Chrome Optic Android' },
+  { id: 'captain', name: 'Star Captain', rarity: 'EPIC', cost: 1800, primary: '#FF4566', secondary: '#FFD13B', visor: '#7BF8FF', suit: '#251052', jet: '#FF5A2E', tagline: 'Fleet Ion Commander' },
+  { id: 'gold', name: 'Gold Suit', rarity: 'LEGENDARY', cost: 3000, primary: '#FFD644', secondary: '#FFF6C4', visor: '#1A1038', suit: '#E89B10', jet: '#FFE47A', tagline: 'Solar Prestige Legend' },
 ];
 
 export const HOVERBOARDS = [
   { id: 'aero', name: 'Aero Gold', cost: 0, primary: '#FFB703', accent: '#22F2FF', glow: 'rgba(255,183,3,0.75)' },
-  { id: 'neon', name: 'Neon Prism', cost: 600, primary: '#FF4FD8', accent: '#22F2FF', glow: 'rgba(255,79,216,0.85)' },
-  { id: 'magma', name: 'Magma Core', cost: 1250, primary: '#FF5A2E', accent: '#FFE169', glow: 'rgba(255,90,46,0.85)' },
-  { id: 'ghost', name: 'Phantom X', cost: 2500, primary: '#9D7BFF', accent: '#7BF8FF', glow: 'rgba(157,123,255,0.85)' },
+  { id: 'neon', name: 'Neon Prism', cost: 750, primary: '#FF4FD8', accent: '#22F2FF', glow: 'rgba(255,79,216,0.85)' },
+  { id: 'magma', name: 'Magma Core', cost: 1600, primary: '#FF5A2E', accent: '#FFE169', glow: 'rgba(255,90,46,0.85)' },
+  { id: 'ghost', name: 'Phantom X', cost: 3000, primary: '#9D7BFF', accent: '#7BF8FF', glow: 'rgba(157,123,255,0.85)' },
 ];
 
 export const DAILY_REWARDS = [
-  { day: 1, coins: 15, shields: 0, label: '15 Coins' },
-  { day: 2, coins: 20, shields: 0, label: '20 Coins' },
-  { day: 3, coins: 25, shields: 0, label: '25 Coins' },
-  { day: 4, coins: 30, shields: 0, label: '30 Coins' },
-  { day: 5, coins: 40, shields: 0, label: '40 Coins' },
-  { day: 6, coins: 50, shields: 0, label: '50 Coins' },
-  { day: 7, coins: 60, shields: 0, label: '60 Coins' },
+  { day: 1, coins: 10, shields: 0, label: '10 Coins' },
+  { day: 2, coins: 15, shields: 0, label: '15 Coins' },
+  { day: 3, coins: 20, shields: 0, label: '20 Coins' },
+  { day: 4, coins: 25, shields: 0, label: '25 Coins' },
+  { day: 5, coins: 30, shields: 0, label: '30 Coins' },
+  { day: 6, coins: 35, shields: 0, label: '35 Coins' },
+  { day: 7, coins: 40, shields: 0, label: '40 Coins' },
 ];
 
 // 4 distinct Cosmic Warp Sectors (transitions smoothly every 500m)
@@ -122,17 +122,17 @@ export function getSectorIndexForDistance(distance) {
 }
 
 export const ECONOMY = {
-  STARTER_COINS: 30,
+  STARTER_COINS: 15,
   STARTER_SHIELDS: 1,
   STARTER_MAGNETS: 0,
   STARTER_JETS: 0,
-  REVIVE_COST: 120,
-  SHIELD_COST: 60,
-  MAGNET_COST: 75,
+  REVIVE_COST: 130,
+  SHIELD_COST: 80,
+  MAGNET_COST: 90,
   JET_COST: 100,
-  PICKUPS_PER_WALLET_COIN: 4,
-  DIST_BONUS_MAX: 5,
-  RUN_WALLET_CAP: 38,
+  PICKUPS_PER_WALLET_COIN: 12,
+  DIST_BONUS_MAX: 2,
+  RUN_WALLET_CAP: 18,
   MAX_REVIVES_PER_RUN: 1,
 };
 
@@ -484,7 +484,7 @@ export class RailRushEngine {
 
   _finalizeGameOver() {
     this.phase = 'gameover';
-    const distBonus = Math.min(ECONOMY.DIST_BONUS_MAX, this.distance >= 200 ? 5 : (this.distance >= 80 ? 2 : 0));
+    const distBonus = Math.min(ECONOMY.DIST_BONUS_MAX, this.distance >= 200 ? 2 : (this.distance >= 80 ? 1 : 0));
     const totalEarned = Math.min(ECONOMY.RUN_WALLET_CAP, this.runCoins + distBonus);
     this.runWalletPayout = totalEarned;
     this.save.coins += totalEarned;

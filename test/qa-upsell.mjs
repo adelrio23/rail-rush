@@ -61,11 +61,11 @@ async function testDevice(browser, port, label, width, height, scale) {
     window.__freeToasts = 0;
   });
 
-  // ---------- Check 1: 0 auto-popups during play (fresh save: 30 coins, magnet/jet stock 0) ----------
+  // ---------- Check 1: 0 auto-popups during play (fresh save: 15 coins, magnet/jet stock 0) ----------
   await page.click('#btn-play');
   await page.waitForTimeout(300);
   const coins0 = await page.evaluate(() => window.__RAIL_RUSH__.getSave().coins);
-  assert.equal(coins0, 30, `${label}: fresh save starts with 30 coins`);
+  assert.equal(coins0, 15, `${label}: fresh save starts with 15 coins`);
   const cx = width * 0.5, cy = height * 0.5;
   // Play ~14s with swipes, keep player alive via QA invincibility
   for (let i = 0; i < 28; i++) {

@@ -66,38 +66,38 @@ test('§9 once-ever first-play cue: one tiny cue, dismissed on first swipe, neve
   assert.equal(eng3.tutorialActive, false, 'Run 2+ shows zero tip');
 });
 
-test('§14 economy: starting 30 coins + 1 shield, 4 pickups = 1 wallet coin, capped run payout', () => {
+test('§14 economy (tightened): starting 15 coins + 1 shield, 12 pickups = 1 wallet coin, capped run payout', () => {
   const save = createDefaultSave();
-  assert.equal(save.coins, 30);
+  assert.equal(save.coins, 15);
   assert.deepEqual(save.stock, { shield: 1, magnet: 0, jet: 0 });
   assert.ok(save.coins < ECONOMY.REVIVE_COST, 'new player cannot afford a revive');
-  assert.equal(ECONOMY.REVIVE_COST, 120);
-  assert.equal(ECONOMY.SHIELD_COST, 60);
-  assert.equal(ECONOMY.MAGNET_COST, 75);
+  assert.equal(ECONOMY.REVIVE_COST, 130);
+  assert.equal(ECONOMY.SHIELD_COST, 80);
+  assert.equal(ECONOMY.MAGNET_COST, 90);
   assert.equal(ECONOMY.JET_COST, 100);
-  assert.deepEqual(DAILY_REWARDS.map((d) => d.coins), [15, 20, 25, 30, 40, 50, 60]);
+  assert.deepEqual(DAILY_REWARDS.map((d) => d.coins), [10, 15, 20, 25, 30, 35, 40]);
 
   save.tutorialSeen = true;
   const eng = new RailRushEngine(save, { seed: 5 });
   eng.obstacles = [];
   eng.rings = [];
   eng.coins = [];
-  for (let i = 0; i < 9; i++) {
+  for (let i = 0; i < 25; i++) {
     eng.coins.push({ id: 500 + i, lane: 1, x: 1, y: 0.55, z: 0.2, collected: false });
     eng.step(0.001);
   }
-  assert.equal(eng.coinPickups, 9);
-  assert.equal(eng.runCoins, 2, '9 pickups -> 2 wallet coins');
+  assert.equal(eng.coinPickups, 25);
+  assert.equal(eng.runCoins, 2, '25 pickups -> 2 wallet coins');
 
-  // Run payout capped at 38
+  // Run payout capped at 18
   eng.runCoins = 500;
   eng.distance = 2500;
   eng.declineRevive.call(eng);
   eng.phase = 'revive';
   eng.declineRevive();
   assert.equal(eng.phase, 'gameover');
-  assert.ok(eng.runWalletPayout <= 38 && eng.runWalletPayout >= 35, 'cap 35-40');
-  assert.equal(save.coins, 30 + eng.runWalletPayout);
+  assert.equal(eng.runWalletPayout, 18, 'cap 18');
+  assert.equal(save.coins, 15 + eng.runWalletPayout);
 
   // Rewarded free power-up grants without spending coins
   eng.phase = 'running';
@@ -193,7 +193,7 @@ test('Daily rewards & Garage unlocks work cleanly', () => {
   assert.equal(canClaimDaily(save), true);
   const d1 = claimDailyReward(save);
   assert.equal(d1.day, 1);
-  assert.equal(save.coins, 45);
+  assert.equal(save.coins, 25); // 15 starter + 10 day-1 daily
   assert.equal(canClaimDaily(save), false);
 
   save.coins = 2000;
@@ -228,7 +228,7 @@ test('Build 6 §15: unaffordable booster tap opens quiet shortfall sheet, never 
 test('Build 6 §15: unaffordable power-up leaves coins/stock untouched and reports insufficient_coins', () => {
   const save = createDefaultSave();
   save.tutorialSeen = true;
-  save.coins = 30;
+  save.coins = 15;
   save.stock = { shield: 0, magnet: 0, jet: 0 };
   const eng = new RailRushEngine(save, { seed: 9 });
   for (const k of ['shield', 'magnet', 'jet']) {
@@ -236,7 +236,7 @@ test('Build 6 §15: unaffordable power-up leaves coins/stock untouched and repor
     assert.equal(res.ok, false);
     assert.equal(res.reason, 'insufficient_coins');
   }
-  assert.equal(save.coins, 30);
+  assert.equal(save.coins, 15);
   assert.deepEqual(save.stock, { shield: 0, magnet: 0, jet: 0 });
 });
 
@@ -253,4 +253,78 @@ test('Build 6: Revive / Game Over overlays arm a >= 700ms input lockout on every
     const i = rrGame.indexOf(`getElementById('${id}').addEventListener('click'`);
     assert.ok(rrGame.slice(i, i + 160).includes('gameoverInputLocked()'), `${id} guarded by lockout`);
   }
+});
+
+// ---- Build 7: tightened §14 cosmetics/shop ad + §16 interstitial cadence ----
+test('Build 7 §14 tightened: cosmetics 400..3000, shop rewarded ad +35', async () => {
+  const { RUNNERS, HOVERBOARDS } = await import('../src/engine.js');
+  const paid = [...RUNNERS, ...HOVERBOARDS].map((x) => x.cost).filter((c) => c > 0);
+  assert.equal(Math.min(...paid), 400);
+  assert.equal(Math.max(...paid), 3000);
+  assert.deepEqual(RUNNERS.map((r) => r.cost), [0, 400, 900, 1800, 3000]);
+  assert.deepEqual(HOVERBOARDS.map((b) => b.cost), [0, 750, 1600, 3000]);
+  const fs = await import('node:fs');
+  const game = fs.readFileSync(new URL('../src/game.js', import.meta.url), 'utf8');
+  assert.ok(game.includes('save.coins += 35;'), 'shop ad pays +35');
+  assert.ok(!game.includes('save.coins += 75;'));
+  assert.ok(game.includes('+35 FREE'));
+});
+
+test('Build 7 §16 interstitial cadence: first-ever grace, warm-up, 120s cooldown, 3/session cap, post-rewarded 120s', async () => {
+  const ads = await import('../src/ads.js');
+  const P = ads.AD_POLICY;
+  assert.equal(P.INTERSTITIAL_COOLDOWN_MS, 120000);
+  assert.equal(P.FIRST_MIN_RUNS, 3);
+  assert.equal(P.FIRST_MIN_PLAY_MS, 180000);
+  assert.ok(P.LATER_SESSION_WARMUP_MS >= 60000 && P.LATER_SESSION_WARMUP_MS <= 90000);
+  assert.equal(P.MAX_INTERSTITIALS_PER_SESSION, 3);
+  assert.equal(P.POST_REWARDED_COOLDOWN_MS, 120000);
+  assert.equal(ads.USE_LIVE_ADS, true);
+  assert.equal(ads.ADMOB_IOS.isTesting, false);
+  assert.equal(ads.ADMOB_IOS.interstitial, 'ca-app-pub-8642308061772821/3281516179');
+  assert.equal(ads.ADMOB_IOS.rewarded, 'ca-app-pub-8642308061772821/4294022972');
+
+  const mk = (o = {}) => ({
+    sessionStartMs: 0, completedRuns: 0, runsSinceLastInterstitial: 99, lastInterstitialMs: 0,
+    interstitialsThisSession: 0, lastRewardedMs: 0, runsSinceRewarded: 99,
+    lifetimeRuns: 0, lifetimePlayBaseMs: 0, lifetimeInterstitials: 0, ...o,
+  });
+  const why = (s, now, removed = false) => ads.interstitialBlockReason(s, now, removed);
+
+  // First-ever: needs 3 lifetime runs AND 180s
+  assert.equal(why(mk({ lifetimeRuns: 2 }), 600000), 'first_runs');
+  assert.equal(why(mk({ lifetimeRuns: 3 }), 179000), 'first_playtime');
+  assert.equal(why(mk({ lifetimeRuns: 3 }), 180000), null);
+
+  // Later sessions (an interstitial was shown before): 75s warm-up
+  const later = () => mk({ lifetimeInterstitials: 1, lifetimeRuns: 10, lifetimePlayBaseMs: 900000 });
+  assert.equal(why(later(), 74000), 'session_warmup');
+  assert.equal(why(later(), 75000), null);
+
+  // 120s cooldown + 1 per 3 runs
+  assert.equal(why(mk({ ...later(), lastInterstitialMs: 100000, runsSinceLastInterstitial: 5 }), 219000), 'interstitial_cooldown');
+  assert.equal(why(mk({ ...later(), lastInterstitialMs: 100000, runsSinceLastInterstitial: 2 }), 300000), 'runs_since_interstitial');
+  assert.equal(why(mk({ ...later(), lastInterstitialMs: 100000, runsSinceLastInterstitial: 3 }), 220000), null);
+
+  // Session cap 3
+  assert.equal(why(mk({ ...later(), interstitialsThisSession: 3 }), 900000), 'session_cap');
+
+  // Post-rewarded: 120s suppression (+2 runs)
+  const rw = mk({ ...later(), lastRewardedMs: 200000 });
+  ads.noteRewardedWatched(rw, 200000);
+  assert.equal(why(rw, 319000), 'post_rewarded_cooldown');
+  assert.equal(why(rw, 321000), 'post_rewarded_runs');
+  ads.recordRunCompleted(rw); ads.recordRunCompleted(rw);
+  assert.equal(why(rw, 321000), null);
+
+  // Remove Ads owners: never
+  assert.equal(why(mk({ lifetimeRuns: 50 }), 900000, true), 'ads_removed');
+
+  // Placement: interstitial only requested from the Game Over / Run Summary modal
+  const fs = await import('node:fs');
+  const game = fs.readFileSync(new URL('../src/game.js', import.meta.url), 'utf8');
+  assert.equal((game.match(/maybeShowInterstitial\(\)/g) || []).length, 1);
+  const go = game.indexOf('function showGameOverModal');
+  const call = game.indexOf('maybeShowInterstitial()');
+  assert.ok(call > go && call < game.indexOf('\n}', go), 'interstitial only after Game Over (never before Revive)');
 });
