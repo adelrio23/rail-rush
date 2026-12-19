@@ -9,21 +9,21 @@
 
 import { setAdMuted } from './audio.js';
 
+// Google official iOS test units — unused dev fallback only (never active while USE_LIVE_ADS = true).
 const TEST_AD_UNITS = {
   interstitial: 'ca-app-pub-3940256099942544/4411468910',
   rewarded: 'ca-app-pub-3940256099942544/1712485313',
   isTesting: true,
 };
 
-// PHASE 3 SWAP: Replace placeholders with Rail Rush live AdMob unit IDs (pub-8642308061772821)
-// and flip USE_LIVE_ADS = true before TestFlight build.
+// Rail Rush live AdMob ad units (publisher pub-8642308061772821).
 const LIVE_AD_UNITS = {
-  interstitial: 'ca-app-pub-8642308061772821/REPLACE_INTERSTITIAL',
-  rewarded: 'ca-app-pub-8642308061772821/REPLACE_REWARDED',
+  interstitial: 'ca-app-pub-8642308061772821/3281516179',
+  rewarded: 'ca-app-pub-8642308061772821/4294022972',
   isTesting: false,
 };
 
-export const USE_LIVE_ADS = false;
+export const USE_LIVE_ADS = true;
 export const ADMOB_IOS = {
   ...(USE_LIVE_ADS ? LIVE_AD_UNITS : TEST_AD_UNITS),
 };

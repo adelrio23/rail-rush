@@ -52,10 +52,9 @@
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
-	<!-- AdMob. GADApplicationIdentifier: Google official iOS Test App ID during Phase 2 dev.
-	     PHASE 3 SWAP: Replace with Rail Rush live iOS App ID (pub-8642308061772821~REPLACE_ME) before TestFlight! -->
+	<!-- AdMob. GADApplicationIdentifier: live Rail Rush iOS App ID (publisher pub-8642308061772821). -->
 	<key>GADApplicationIdentifier</key>
-	<string>ca-app-pub-3940256099942544~1458002511</string>
+	<string>ca-app-pub-8642308061772821~9059264496</string>
 	<key>NSUserTrackingUsageDescription</key>
 	<string>This identifier will be used to deliver personalized ads to you.</string>
 	<!-- SKAdNetwork IDs from Google's AdMob iOS quick-start guide (Google + select buyers). -->
