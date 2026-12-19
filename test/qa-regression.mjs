@@ -106,9 +106,9 @@ async function testDevice(browser, port, label, width, height, scale) {
 
   // 5. Verify Death -> Revive -> Decline -> Game Over -> Play Again loop!
   await page.evaluate(() => window.__RAIL_RUSH__.triggerReviveForQA());
-  await page.waitForTimeout(180);
+  await page.waitForTimeout(850); // wait out the ~700ms Revive input lockout (Build 6)
   await page.click('#btn-revive-skip');
-  await page.waitForTimeout(220);
+  await page.waitForTimeout(850); // wait out the ~700ms Game Over input lockout (Build 6)
   const goVisible = await page.evaluate(() => !document.getElementById('modal-gameover').classList.contains('hidden'));
   if (!goVisible) throw new Error(`${label}: Game Over modal did not appear after declining revive`);
 

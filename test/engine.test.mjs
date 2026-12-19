@@ -204,3 +204,53 @@ test('Daily rewards & Garage unlocks work cleanly', () => {
   assert.equal(b.ok, true);
   assert.equal(save.selectedBoard, 'neon');
 });
+
+// ---- Build 6: §15 Zero Mid-Run Upsell + ~700ms Revive/Game Over lockout (source-level guards) ----
+import { readFileSync as rrRead } from 'node:fs';
+const rrGame = rrRead(new URL('../src/game.js', import.meta.url), 'utf8');
+const rrHtml = rrRead(new URL('../src/index.html', import.meta.url), 'utf8');
+
+test('Build 6 §15: unaffordable booster tap opens quiet shortfall sheet, never an ad or the Shop', () => {
+  const start = rrGame.indexOf("document.querySelectorAll('.pwr-btn').forEach((btn) => {");
+  const end = rrGame.indexOf("btn-shortfall-close'");
+  const handler = rrGame.slice(start, end);
+  assert.ok(start > 0 && end > start);
+  assert.ok(!handler.includes('showRewardedAd'), 'booster tap must not launch a rewarded ad');
+  assert.ok(!handler.includes('openShop'), 'booster tap must not jump to the Shop');
+  assert.ok(handler.includes('openShortfallSheet(kind)'));
+  assert.ok(handler.includes('shortfallDeclinedThisRun') && handler.includes('wiggleBooster(btn)'), 'declined-this-run -> wiggle only');
+  assert.ok(rrHtml.includes('id="modal-shortfall"') && rrHtml.includes('id="btn-shortfall-ad"') && rrHtml.includes('id="btn-shortfall-close"'));
+  assert.ok(/showRewardedAd\(\)/.test(rrGame.slice(end, rrGame.indexOf('OVERLAY_INPUT_LOCKOUT_MS'))), 'rewarded ad only from explicit Watch Ad button');
+  assert.ok(rrGame.includes('shortfallDeclinedThisRun = false; // §15'), 'declined flag resets every new run');
+  assert.ok(!rrGame.includes(": 'AD');"), "booster badges never show an AD upsell tag");
+});
+
+test('Build 6 §15: unaffordable power-up leaves coins/stock untouched and reports insufficient_coins', () => {
+  const save = createDefaultSave();
+  save.tutorialSeen = true;
+  save.coins = 30;
+  save.stock = { shield: 0, magnet: 0, jet: 0 };
+  const eng = new RailRushEngine(save, { seed: 9 });
+  for (const k of ['shield', 'magnet', 'jet']) {
+    const res = eng.activatePowerup(k);
+    assert.equal(res.ok, false);
+    assert.equal(res.reason, 'insufficient_coins');
+  }
+  assert.equal(save.coins, 30);
+  assert.deepEqual(save.stock, { shield: 0, magnet: 0, jet: 0 });
+});
+
+test('Build 6: Revive / Game Over overlays arm a >= 700ms input lockout on every button', () => {
+  const m = rrGame.match(/const OVERLAY_INPUT_LOCKOUT_MS = (\d+);/);
+  assert.ok(m && Number(m[1]) >= 700, 'lockout >= 700ms');
+  assert.ok(rrGame.includes("armOverlayLockout(modalRevive, 'revive')"));
+  assert.ok(rrGame.includes("armOverlayLockout(modalGameover, 'gameover')"));
+  for (const id of ['btn-revive-ad', 'btn-revive-coins', 'btn-revive-shop', 'btn-revive-skip']) {
+    const i = rrGame.indexOf(`getElementById('${id}').addEventListener('click'`);
+    assert.ok(rrGame.slice(i, i + 160).includes('reviveInputLocked()'), `${id} guarded by lockout`);
+  }
+  for (const id of ['btn-double-coins', 'btn-restart', 'btn-go-garage', 'btn-go-shop', 'btn-go-home']) {
+    const i = rrGame.indexOf(`getElementById('${id}').addEventListener('click'`);
+    assert.ok(rrGame.slice(i, i + 160).includes('gameoverInputLocked()'), `${id} guarded by lockout`);
+  }
+});

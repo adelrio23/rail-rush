@@ -630,7 +630,8 @@ function syncHomeUI() {
 
 function syncPowerupTray() {
   const s = save.stock;
-  const tag = (kind, cost) => (s[kind] > 0 ? `x${s[kind]}` : save.coins >= cost ? `${cost}c` : 'AD');
+  // §15: booster badges stay quiet — stock or coin price only (never an 'AD' upsell tag).
+  const tag = (kind, cost) => (s[kind] > 0 ? `x${s[kind]}` : `${cost}c`);
   pwrShieldTag.textContent = tag('shield', ECONOMY.SHIELD_COST);
   pwrMagnetTag.textContent = tag('magnet', ECONOMY.MAGNET_COST);
   pwrJetTag.textContent = tag('jet', ECONOMY.JET_COST);
@@ -680,7 +681,7 @@ function syncHudUI() {
 }
 
 function closeAllModals() {
-  [modalPause, modalRevive, modalGameover, modalShop, modalGarage, modalDaily, modalSettings, modalHelp].forEach((m) =>
+  [modalPause, modalRevive, modalGameover, modalShortfall, modalShop, modalGarage, modalDaily, modalSettings, modalHelp].forEach((m) =>
     m.classList.add('hidden')
   );
 }
@@ -703,6 +704,8 @@ function startRun(opts = {}) {
   shockwaves.length = 0;
   popups.length = 0;
   engine = new RailRushEngine(save, opts);
+  shortfallDeclinedThisRun = false; // §15: declined-this-run resets every new run
+  modalShortfall.classList.add('hidden');
   persistSave(); // persist once-ever first-play cue flag immediately
   homeScreen.classList.remove('active');
   hudScreen.classList.add('active');
@@ -899,6 +902,7 @@ function showReviveModal(info) {
   const adBtn = document.getElementById('btn-revive-ad');
   adBtn.classList.toggle('btn-primary-highlight', !hasCoins);
   modalRevive.classList.remove('hidden');
+  armOverlayLockout(modalRevive, 'revive');
 }
 
 function showGameOverModal(info) {
@@ -912,6 +916,7 @@ function showGameOverModal(info) {
   dblBtn.disabled = false;
   dblBtn.classList.remove('hidden');
   modalGameover.classList.remove('hidden');
+  armOverlayLockout(modalGameover, 'gameover');
 
   recordRunCompleted();
   persistSave();
@@ -977,30 +982,123 @@ document.getElementById('btn-pause-home').addEventListener('click', () => {
   openHome();
 });
 
+// --- §15 Zero Mid-Run Upsell: quiet booster shortfall sheet ---
+const modalShortfall = document.getElementById('modal-shortfall');
+const PWR_LABELS = { shield: 'SHIELD', magnet: 'MAGNET', jet: 'JET BOOST' };
+let shortfallDeclinedThisRun = false; // per-run; reset in startRun()
+let shortfallKind = null;
+let shortfallAdBusy = false;
+
+function wiggleBooster(btn) {
+  btn.classList.remove('wiggle');
+  void btn.offsetWidth;
+  btn.classList.add('wiggle');
+  setTimeout(() => btn.classList.remove('wiggle'), 460);
+  sfxInvalidEdge(); // soft "no" sound, no text toast
+}
+
+function openShortfallSheet(kind) {
+  shortfallKind = kind;
+  const costs = { shield: ECONOMY.SHIELD_COST, magnet: ECONOMY.MAGNET_COST, jet: ECONOMY.JET_COST };
+  const cost = costs[kind];
+  const need = Math.max(0, cost - save.coins);
+  document.getElementById('shortfall-title').textContent = PWR_LABELS[kind];
+  const icon = document.querySelector(`#btn-pwr-${kind} svg`);
+  document.getElementById('shortfall-icon').innerHTML = icon ? icon.outerHTML : '';
+  document.getElementById('shortfall-msg').innerHTML =
+    `<span class="sf-line">Costs ${cost} coins · You have ${save.coins}</span><span class="sf-line sf-need">Need ${need} more</span>`;
+  document.getElementById('shortfall-ad-label').textContent = `WATCH AD · FREE ${PWR_LABELS[kind]}`;
+  // Pause gameplay cleanly while the sheet is open
+  if (engine && engine.phase === 'running') engine.phase = 'paused';
+  modalShortfall.classList.remove('hidden');
+}
+
+function closeShortfallSheet(resume = true) {
+  modalShortfall.classList.add('hidden');
+  shortfallKind = null;
+  if (resume && engine && engine.phase === 'paused' && mode === 'playing') engine.phase = 'running';
+}
+
 document.querySelectorAll('.pwr-btn').forEach((btn) => {
-  btn.addEventListener('click', async () => {
-    if (!engine || engine.phase !== 'running') return;
+  btn.addEventListener('click', () => {
+    if (!engine || engine.phase !== 'running' || !modalShortfall.classList.contains('hidden')) return;
     const kind = btn.dataset.pwr;
     const res = engine.activatePowerup(kind);
     if (res.ok) {
       persistSave();
       syncHudUI();
-    } else if (res.reason === 'insufficient_coins') {
-      // §14: short on coins -> Watch 1 Rewarded Ad for 1 free power-up.
-      const ad = await showRewardedAd();
-      if (ad.rewarded && engine && engine.phase === 'running') {
+      return;
+    }
+    if (res.reason !== 'insufficient_coins') return;
+    // §15: never auto-launch an ad or jump to the Shop from a booster tap.
+    if (shortfallDeclinedThisRun) {
+      wiggleBooster(btn); // declined earlier this run -> tiny wiggle only
+      return;
+    }
+    openShortfallSheet(kind);
+  });
+});
+
+document.getElementById('btn-shortfall-close').addEventListener('click', () => {
+  sfxClick();
+  shortfallDeclinedThisRun = true;
+  closeShortfallSheet(true);
+});
+
+document.getElementById('btn-shortfall-ad').addEventListener('click', async () => {
+  if (shortfallAdBusy || !shortfallKind) return;
+  shortfallAdBusy = true;
+  const kind = shortfallKind;
+  try {
+    const ad = await showRewardedAd();
+    if (ad.rewarded && engine && mode === 'playing') {
+      closeShortfallSheet(true);
+      if (engine.phase === 'running') {
         engine.grantRewardedPowerup(kind);
         sfxPowerup();
-        showHudToast(`FREE ${kind.toUpperCase()}!`);
+        showHudToast(`FREE ${PWR_LABELS[kind]}!`);
         syncHudUI();
-      } else {
-        showHudToast(`Need ${res.cost} Coins — ad not ready`);
       }
+    } else {
+      // Ad unavailable: stay quiet, keep the sheet so the player can Close.
+      document.getElementById('shortfall-ad-label').textContent = 'AD NOT READY · TRY LATER';
     }
+  } finally {
+    shortfallAdBusy = false;
+  }
+});
+
+// --- ~700ms input lockout for Revive / Game Over overlays ---
+const OVERLAY_INPUT_LOCKOUT_MS = 750;
+let reviveShownAt = -Infinity;
+let gameoverShownAt = -Infinity;
+function armOverlayLockout(modal, which) {
+  if (which === 'revive') reviveShownAt = performance.now();
+  else gameoverShownAt = performance.now();
+  modal.classList.add('input-locked');
+  setTimeout(() => modal.classList.remove('input-locked'), OVERLAY_INPUT_LOCKOUT_MS);
+}
+function reviveInputLocked() {
+  return performance.now() - reviveShownAt < OVERLAY_INPUT_LOCKOUT_MS;
+}
+function gameoverInputLocked() {
+  return performance.now() - gameoverShownAt < OVERLAY_INPUT_LOCKOUT_MS;
+}
+// Swallow stray taps/swipes that land on the overlay during the lockout window.
+[modalRevive, modalGameover].forEach((m) => {
+  ['pointerdown', 'pointerup', 'click', 'touchstart', 'touchend'].forEach((type) => {
+    m.addEventListener(type, (e) => {
+      const locked = m === modalRevive ? reviveInputLocked() : gameoverInputLocked();
+      if (locked) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    }, true);
   });
 });
 
 document.getElementById('btn-revive-ad').addEventListener('click', async () => {
+  if (reviveInputLocked()) return; // ~700ms input lockout
   if (!engine || engine.phase !== 'revive') return;
   const res = await showRewardedAd();
   if (res.rewarded) {
@@ -1014,6 +1112,7 @@ document.getElementById('btn-revive-ad').addEventListener('click', async () => {
 });
 
 document.getElementById('btn-revive-coins').addEventListener('click', () => {
+  if (reviveInputLocked()) return; // ~700ms input lockout
   if (!engine || engine.phase !== 'revive') return;
   const res = engine.revive('coins');
   if (res.ok) {
@@ -1024,14 +1123,19 @@ document.getElementById('btn-revive-coins').addEventListener('click', () => {
   }
 });
 
-document.getElementById('btn-revive-shop').addEventListener('click', () => openShop(true));
+document.getElementById('btn-revive-shop').addEventListener('click', () => {
+  if (reviveInputLocked()) return; // ~700ms input lockout
+  openShop(true);
+});
 document.getElementById('btn-revive-skip').addEventListener('click', () => {
+  if (reviveInputLocked()) return; // ~700ms input lockout
   if (!engine) return;
   sfxClick();
   engine.declineRevive();
 });
 
 document.getElementById('btn-double-coins').addEventListener('click', async () => {
+  if (gameoverInputLocked()) return; // ~700ms input lockout
   if (!engine || engine.phase !== 'gameover') return;
   const res = await showRewardedAd();
   if (res.rewarded) {
@@ -1047,10 +1151,20 @@ document.getElementById('btn-double-coins').addEventListener('click', async () =
   }
 });
 
-document.getElementById('btn-restart').addEventListener('click', () => startRun());
-document.getElementById('btn-go-garage').addEventListener('click', () => openGarage());
-document.getElementById('btn-go-shop').addEventListener('click', () => openShop(false));
+document.getElementById('btn-restart').addEventListener('click', () => {
+  if (gameoverInputLocked()) return; // ~700ms input lockout
+  startRun();
+});
+document.getElementById('btn-go-garage').addEventListener('click', () => {
+  if (gameoverInputLocked()) return; // ~700ms input lockout
+  openGarage();
+});
+document.getElementById('btn-go-shop').addEventListener('click', () => {
+  if (gameoverInputLocked()) return; // ~700ms input lockout
+  openShop(false);
+});
 document.getElementById('btn-go-home').addEventListener('click', () => {
+  if (gameoverInputLocked()) return; // ~700ms input lockout
   sfxClick();
   openHome();
 });
@@ -2309,6 +2423,8 @@ function loop(now) {
 
 // Clean QA handle for visual & onboarding verification
 window.__RAIL_RUSH__ = {
+  isShortfallDeclinedThisRun: () => shortfallDeclinedThisRun,
+  getOverlayLockoutMs: () => OVERLAY_INPUT_LOCKOUT_MS,
   getSave: () => save,
   getEngine: () => engine,
   getMode: () => mode,

@@ -225,6 +225,25 @@
       </div>
     </div>
 
+    <!-- §15 QUIET BOOSTER SHORTFALL SHEET (only on explicit tap of an empty/unaffordable booster) -->
+    <div id="modal-shortfall" class="modal shortfall-modal hidden" role="dialog" aria-modal="true" aria-labelledby="shortfall-title">
+      <div class="modal-card shortfall-card">
+        <div class="shortfall-icon" id="shortfall-icon"></div>
+        <h2 class="modal-title" id="shortfall-title">MAGNET</h2>
+        <div class="shortfall-row">
+          <svg viewBox="0 0 28 28" class="shortfall-coin"><circle cx="14" cy="14" r="11" fill="url(#rr-gold)" stroke="#FFF7C2" stroke-width="2"/></svg>
+          <span id="shortfall-msg">Need 45 more coins</span>
+        </div>
+        <div class="modal-stack">
+          <button id="btn-shortfall-ad" class="btn-mint" type="button">
+            <svg viewBox="0 0 24 24" class="ic-btn"><polygon points="6,4 20,12 6,20" fill="#082419"/></svg>
+            <span id="shortfall-ad-label">WATCH AD · FREE MAGNET</span>
+          </button>
+          <button id="btn-shortfall-close" class="btn-secondary" type="button">CLOSE</button>
+        </div>
+      </div>
+    </div>
+
     <!-- SHOP MODAL (StoreKit 2 IAP + Rewarded Ad) -->
     <div id="modal-shop" class="modal hidden" role="dialog" aria-modal="true">
       <div class="modal-card tall-card">
