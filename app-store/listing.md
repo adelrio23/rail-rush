@@ -49,8 +49,8 @@ All localized descriptions verified **<= 55 characters**:
 6. **Diagnostics → Performance Data:** App Functionality + Analytics, Linked = No, Tracking = No
 
 ## Support & Contact
-- **Support URL:** https://adelrio23.github.io/rail-rush-support/ (or /rail-rush/ if public)
-- **Privacy Policy URL:** https://adelrio23.github.io/rail-rush-support/privacy.html
+- **Support URL:** https://adelrio23.github.io/rail-rush/
+- **Privacy Policy URL:** https://adelrio23.github.io/rail-rush/privacy.html
 - **Support Contact:** `80riveronpc+RiverDevelopment@gmail.com`
 - **TestFlight Internal Testers:** `80riveronpc@gmail.com` (Enable automatic distribution at group creation)
 - **Screenshots:**
