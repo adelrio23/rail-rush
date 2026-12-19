@@ -134,6 +134,7 @@ let viewW = 440;
 let viewH = 956;
 let dpr = 2;
 let animTime = 0;
+let frameCount = 0;
 let shakeTimer = 0;
 let shakeMag = 0;
 let screenFlash = 0;
@@ -330,23 +331,35 @@ function drawSpaceCharacter(c, runner, opts = {}) {
     c.restore();
   }
 
-  // Twin Jetpack Thruster Flames (brighter on jump / jet / slingshot / fever)
-  const flamePower = isJet || isSlingshot || isFever ? 1.55 : isJumping ? 1.2 : 0.72;
-  const flameLen = (18 + Math.sin(t * 42) * 5) * s * flamePower;
-  const jetCol = isSlingshot ? '#3BFF9C' : runner.id === 'gold' ? '#FFE47A' : runner.jet || '#22F2FF';
+  // Richer Twin Jetpack Plasma Plumes (outer glow + bright white inner core)
+  const flamePower = isJet || isSlingshot || isFever ? 1.7 : isJumping ? 1.28 : 0.82;
+  const flameLen = (20 + Math.sin(t * 46) * 6) * s * flamePower;
+  const jetCol = isSlingshot ? '#3BFF9C' : isFever ? '#FFD13B' : runner.id === 'gold' ? '#FFE47A' : runner.jet || '#22F2FF';
   for (const fx of [-11 * s, 11 * s]) {
     const fy = isRolling ? -14 * s : -26 * s;
     const fg = c.createLinearGradient(fx, fy, fx, fy + flameLen);
     fg.addColorStop(0, '#FFFFFF');
-    fg.addColorStop(0.45, jetCol);
+    fg.addColorStop(0.38, jetCol);
     fg.addColorStop(1, 'rgba(34,242,255,0)');
+    c.save();
+    c.shadowColor = jetCol;
+    c.shadowBlur = 12 * s;
     c.fillStyle = fg;
     c.beginPath();
-    c.moveTo(fx - 4.5 * s, fy);
-    c.lineTo(fx + 4.5 * s, fy);
+    c.moveTo(fx - 5.2 * s, fy);
+    c.lineTo(fx + 5.2 * s, fy);
     c.lineTo(fx, fy + flameLen);
     c.closePath();
     c.fill();
+    // Hot white plasma core
+    c.fillStyle = 'rgba(255,255,255,0.92)';
+    c.beginPath();
+    c.moveTo(fx - 2.2 * s, fy);
+    c.lineTo(fx + 2.2 * s, fy);
+    c.lineTo(fx, fy + flameLen * 0.55);
+    c.closePath();
+    c.fill();
+    c.restore();
   }
 
   if (isRolling) {
@@ -1234,7 +1247,8 @@ function processEngineEvents() {
     switch (ev.type) {
       case 'swipe':
         sfxSwipe();
-        spawnParticles(pPos.x, pPos.y + 18, '#22F2FF', 6, 130);
+        spawnParticles(pPos.x - (ev.dir || 0) * 16, pPos.y + 10, '#22F2FF', 10, 175);
+        spawnParticles(pPos.x - (ev.dir || 0) * 20, pPos.y + 14, '#FFF6C4', 5, 130);
         break;
       case 'invalid_edge':
         sfxInvalidEdge();
@@ -1515,6 +1529,14 @@ function updateAndDrawHyperspaceWorld(dt, sector, isFever, isSlingshot) {
     }
     ctx.restore();
   }
+
+  // Smooth horizon atmospheric bloom blending seamlessly into the 3D warp skybox
+  const bloom = ctx.createLinearGradient(0, vpY - 34, 0, vpY + 54);
+  bloom.addColorStop(0, 'rgba(0,0,0,0)');
+  bloom.addColorStop(0.45, isSlingshot ? 'rgba(59, 255, 156, 0.22)' : isFever ? 'rgba(255, 214, 90, 0.24)' : 'rgba(123, 248, 255, 0.16)');
+  bloom.addColorStop(1, 'rgba(8, 4, 24, 0)');
+  ctx.fillStyle = bloom;
+  ctx.fillRect(0, vpY - 34, viewW, 88);
 }
 
 // --- NEON-GLASS STAR-HIGHWAY ---
@@ -1601,7 +1623,7 @@ function drawStarHighway(dist, sector, isFever, isSlingshot) {
     ctx.stroke();
   }
 
-  // Radiant outer neon-glass energy guardrails
+  // Radiant outer neon-glass energy guardrails + rhythmic traveling energy pulse packets
   const railCol = isSlingshot ? '#3BFF9C' : isFever ? '#FFD13B' : sector.railGlow;
   for (const pts of [leftPts, rightPts]) {
     ctx.beginPath();
@@ -1612,6 +1634,19 @@ function drawStarHighway(dist, sector, isFever, isSlingshot) {
     ctx.shadowBlur = 16;
     ctx.stroke();
     ctx.shadowBlur = 0;
+  }
+  const pulseSpacing = 28;
+  const pulseOffset = (dist * 1.35) % pulseSpacing;
+  ctx.strokeStyle = '#FFFFFF';
+  ctx.lineWidth = 3.2;
+  for (let z = maxZ; z >= 2; z -= pulseSpacing) {
+    const pz = z - pulseOffset;
+    if (pz < 1 || pz > maxZ - 5) continue;
+    for (const sideX of [-0.62, 2.62]) {
+      const p0 = project(sideX, 0.02, pz);
+      const p1 = project(sideX, 0.02, pz + 4.5);
+      ctx.beginPath(); ctx.moveTo(p0.x, p0.y); ctx.lineTo(p1.x, p1.y); ctx.stroke();
+    }
   }
 }
 
@@ -1631,12 +1666,26 @@ function drawSpaceshipObstacle(o) {
   const h = Math.max(10, fC.groundY - fTop.y);
   const sc = fC.scale;
 
-  // Grounded neon underglow reflection + shadow on obsidian-glass deck
-  const underCol = o.variant === 'interceptor' ? 'rgba(255, 59, 122, 0.38)' : o.variant === 'freighter' ? 'rgba(255, 190, 60, 0.34)' : 'rgba(34, 242, 255, 0.36)';
-  ctx.fillStyle = underCol;
+  // Grounded neon-glass deck reflection + soft shadow pool + subtle rear stern ion glow
+  const underCol = o.variant === 'interceptor' ? 'rgba(255, 59, 122, 0.44)' : o.variant === 'freighter' ? 'rgba(255, 190, 60, 0.40)' : 'rgba(34, 242, 255, 0.44)';
+  const refG = ctx.createRadialGradient(fC.x, fC.groundY, 2, fC.x, fC.groundY, w * 0.72);
+  refG.addColorStop(0, underCol);
+  refG.addColorStop(0.65, 'rgba(0, 0, 0, 0.42)');
+  refG.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  ctx.fillStyle = refG;
   ctx.beginPath();
-  ctx.ellipse(fC.x, fC.groundY, w * 0.62, Math.max(4, 14 * sc), 0, 0, Math.PI * 2);
+  ctx.ellipse(fC.x, fC.groundY, w * 0.72, Math.max(5, 18 * sc), 0, 0, Math.PI * 2);
   ctx.fill();
+
+  // Subtle rear ion-exhaust glow peeking from stern
+  const sternG = ctx.createRadialGradient(bTop.x, bTop.y + h * 0.2, 1, bTop.x, bTop.y + h * 0.2, w * 0.38);
+  sternG.addColorStop(0, o.variant === 'interceptor' ? 'rgba(255, 80, 160, 0.65)' : 'rgba(90, 245, 255, 0.55)');
+  sternG.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = sternG;
+  ctx.beginPath();
+  ctx.arc(bTop.x, bTop.y + h * 0.2, w * 0.38, 0, Math.PI * 2);
+  ctx.fill();
+  const strobeOn = Math.sin(animTime * 11 + o.id * 1.7) > 0;
 
   if (o.variant === 'cruiser') {
     // 1. VANGUARD SPACE CRUISER — obsidian-titanium hull, swept wings, cyan bridge canopy, twin plasma intakes
@@ -1653,12 +1702,15 @@ function drawSpaceshipObstacle(o) {
     ctx.fill();
     ctx.stroke();
 
-    // Red/orange wingtip strobe lights
-    ctx.fillStyle = '#FF5A2E';
+    // Pulsing wingtip navigation strobes
+    ctx.fillStyle = strobeOn ? '#FF5A2E' : '#7BF8FF';
+    ctx.shadowColor = strobeOn ? '#FF5A2E' : '#22F2FF';
+    ctx.shadowBlur = 10 * sc;
     ctx.beginPath();
-    ctx.arc(fL.x - w * 0.14, fC.y - h * 0.25, Math.max(2, 4.5 * sc), 0, Math.PI * 2);
-    ctx.arc(fR.x + w * 0.14, fC.y - h * 0.25, Math.max(2, 4.5 * sc), 0, Math.PI * 2);
+    ctx.arc(fL.x - w * 0.14, fC.y - h * 0.25, Math.max(2.2, 4.8 * sc), 0, Math.PI * 2);
+    ctx.arc(fR.x + w * 0.14, fC.y - h * 0.25, Math.max(2.2, 4.8 * sc), 0, Math.PI * 2);
     ctx.fill();
+    ctx.shadowBlur = 0;
 
     // Upper tapered hull roof with metallic 3D specular ridge
     const roofG = ctx.createLinearGradient(0, bTop.y, 0, fC.y);
@@ -1693,8 +1745,8 @@ function drawSpaceshipObstacle(o) {
     ctx.lineWidth = Math.max(1.2, 2.2 * sc);
     ctx.stroke();
 
-    // Glowing cyan bridge cockpit canopy
-    ctx.fillStyle = '#22F2FF';
+    // Recessed cyan bridge cockpit canopy + crisp specular glass reflection streak
+    ctx.fillStyle = '#18D8FF';
     ctx.shadowColor = '#22F2FF';
     ctx.shadowBlur = 12 * sc;
     ctx.beginPath();
@@ -1706,6 +1758,18 @@ function drawSpaceshipObstacle(o) {
     ctx.closePath();
     ctx.fill();
     ctx.shadowBlur = 0;
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.9)';
+    ctx.lineWidth = Math.max(1, 2 * sc);
+    ctx.beginPath();
+    ctx.moveTo(fC.x - w * 0.12, fTop.y + h * 0.34);
+    ctx.lineTo(fC.x + w * 0.06, fTop.y + h * 0.24);
+    ctx.stroke();
+    // Crisp directional specular spine highlight
+    ctx.strokeStyle = 'rgba(210, 245, 255, 0.65)';
+    ctx.beginPath();
+    ctx.moveTo(fC.x, fTop.y);
+    ctx.lineTo(bTop.x, bTop.y + h * 0.15);
+    ctx.stroke();
 
     // Twin glowing front plasma intakes
     ctx.fillStyle = '#FFE47A';
@@ -1746,9 +1810,11 @@ function drawSpaceshipObstacle(o) {
       ctx.fillRect(fL.x + w * (0.14 + i * 0.2), fC.y - h * 0.2, w * 0.08, h * 0.12);
     }
 
-    // Armored bridge viewport
+    // Recessed armored bridge viewport + glass reflection glint
     ctx.fillStyle = '#FF9E2C';
     ctx.fillRect(fL.x + w * 0.18, fTop.y + h * 0.22, w * 0.64, h * 0.18);
+    ctx.fillStyle = 'rgba(255, 250, 220, 0.72)';
+    ctx.fillRect(fL.x + w * 0.22, fTop.y + h * 0.25, w * 0.24, h * 0.05);
 
     // Twin forward searchlight cones
     ctx.fillStyle = '#FFFDF0';
@@ -1788,7 +1854,7 @@ function drawSpaceshipObstacle(o) {
     ctx.closePath();
     ctx.fill();
 
-    // Razor cyan visor cockpit
+    // Razor cyan visor cockpit + crisp glass glint + wingtip strobes
     ctx.fillStyle = '#7BF8FF';
     ctx.beginPath();
     ctx.moveTo(fC.x, fTop.y + h * 0.18);
@@ -1796,6 +1862,17 @@ function drawSpaceshipObstacle(o) {
     ctx.lineTo(fC.x, fTop.y + h * 0.62);
     ctx.lineTo(fC.x - w * 0.18, fTop.y + h * 0.5);
     ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.92)';
+    ctx.lineWidth = Math.max(1, 1.8 * sc);
+    ctx.beginPath();
+    ctx.moveTo(fC.x - w * 0.06, fTop.y + h * 0.36);
+    ctx.lineTo(fC.x + w * 0.04, fTop.y + h * 0.25);
+    ctx.stroke();
+    ctx.fillStyle = strobeOn ? '#FFFFFF' : '#FF3B7A';
+    ctx.beginPath();
+    ctx.arc(fL.x - w * 0.12, fC.y - h * 0.08, Math.max(1.8, 3.8 * sc), 0, Math.PI * 2);
+    ctx.arc(fR.x + w * 0.12, fC.y - h * 0.08, Math.max(1.8, 3.8 * sc), 0, Math.PI * 2);
     ctx.fill();
 
     // Dual pulsing ion-core headlights
@@ -1965,9 +2042,9 @@ function drawStarCoin(c) {
   const r = Math.max(3, 14 * p.scale);
   const spin = Math.max(0.35, Math.abs(Math.cos(animTime * 5 + c.id * 0.7)));
 
-  ctx.fillStyle = 'rgba(0,0,0,0.34)';
+  ctx.fillStyle = 'rgba(255, 209, 59, 0.28)';
   ctx.beginPath();
-  ctx.ellipse(p.x, p.groundY, r * 0.85, r * 0.28, 0, 0, Math.PI * 2);
+  ctx.ellipse(p.x, p.groundY, r * 1.15, r * 0.36, 0, 0, Math.PI * 2);
   ctx.fill();
 
   ctx.save();
@@ -2048,10 +2125,39 @@ function drawRunner() {
   if (isDying) ctx.globalAlpha = Math.max(0, 1 - deathProgress / 0.42);
 
   const shadowScale = Math.max(0.35, 1 - jumpY * 0.18);
-  ctx.fillStyle = 'rgba(0,0,0,0.45)';
+  // Tapering dual hoverboard plasma ribbon wake on obsidian-glass highway
+  const wakeCol = isSlingshot ? 'rgba(59, 255, 156, 0.58)' : isFever ? 'rgba(255, 209, 59, 0.58)' : 'rgba(34, 242, 255, 0.45)';
+  const wakeLen = (isSlingshot || isFever ? 115 : 72) * s;
+  const wakeG = ctx.createLinearGradient(p.x, p.groundY, p.x, p.groundY + wakeLen);
+  wakeG.addColorStop(0, wakeCol);
+  wakeG.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  ctx.fillStyle = wakeG;
   ctx.beginPath();
-  ctx.ellipse(p.x, p.groundY, 30 * s * shadowScale, 10 * s * shadowScale, 0, 0, Math.PI * 2);
+  ctx.moveTo(p.x - 18 * s * shadowScale, p.groundY);
+  ctx.lineTo(p.x + 18 * s * shadowScale, p.groundY);
+  ctx.lineTo(p.x + 4 * s, p.groundY + wakeLen);
+  ctx.lineTo(p.x - 4 * s, p.groundY + wakeLen);
+  ctx.closePath();
   ctx.fill();
+
+  // Luminous hoverboard under-glow pool on deck
+  ctx.fillStyle = wakeCol;
+  ctx.beginPath();
+  ctx.ellipse(p.x, p.groundY, 32 * s * shadowScale, 11 * s * shadowScale, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Speed-aura shimmer ring during Slingshot Surge or Fever Overdrive
+  if (isSlingshot || isFever) {
+    const auraR = (54 + Math.sin(animTime * 18) * 5) * s;
+    const auraG = ctx.createRadialGradient(p.x, p.y - 38 * s, auraR * 0.35, p.x, p.y - 38 * s, auraR);
+    auraG.addColorStop(0, 'rgba(0,0,0,0)');
+    auraG.addColorStop(0.7, isSlingshot ? 'rgba(59, 255, 156, 0.32)' : 'rgba(255, 209, 59, 0.34)');
+    auraG.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = auraG;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y - 38 * s, auraR, 0, Math.PI * 2);
+    ctx.fill();
+  }
 
   ctx.translate(p.x, p.y);
   ctx.rotate(lean);
@@ -2139,6 +2245,7 @@ function loop(now) {
   const dt = Math.min(0.05, Math.max(0.001, (now - lastFrame) / 1000));
   lastFrame = now;
   animTime += dt;
+  frameCount += 1;
 
   if (mode === 'playing' && engine) {
     engine.step(dt);
@@ -2194,6 +2301,7 @@ window.__RAIL_RUSH__ = {
   getSave: () => save,
   getEngine: () => engine,
   getMode: () => mode,
+  getFrameCount: () => frameCount,
   startRun,
   openHome,
   openShop,
