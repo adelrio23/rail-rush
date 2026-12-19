@@ -1,8 +1,8 @@
-# Rail Rush: Sky Runner — App Store Connect & ASO Listing Kit
+# Space Runner — App Store Connect & ASO Listing Kit
 
 ## App Identity
-- **App Name (Title, 30 chars max):** `Rail Rush: Sky Runner` (21 chars)
-- **Subtitle (30 chars max):** `Cosmic Star-Rail Runner` (23 chars)
+- **App Name (Title, 30 chars max):** `Space Runner` (21 chars)
+- **Subtitle (30 chars max):** `3D Hyperspace Space Runner` (23 chars)
 - **Bundle ID:** `com.riverdevelopment.railrush`
 - **Primary Category:** Games → Action
 - **Secondary Category:** Games → Casual
@@ -15,12 +15,12 @@
 *(98 characters)*
 
 ## Promotional Text (170 chars max)
-Surf the Cosmic Star-Bridge! Dodge ringed planets, leap through Orbital Slingshot Rings to smash asteroids, and warp through 4 deep-space sectors!
+Blast down the Neon-Glass Star-Highway at warp speed! Dodge 3D spaceships, leap through Orbital Slingshot Rings, and warp across 4 cosmic sectors!
 
 ## App Description
-Hit full speed above the skyline in **Rail Rush: Sky Runner**, an electrifying 3-lane endless runner built for crisp one-thumb swipes and 60fps arcade flow!
+Hit full speed above the skyline in **Space Runner**, an electrifying 3-lane endless runner built for crisp one-thumb swipes and 60fps arcade flow!
 
-Weave around glowing ringed planets and floating moons, vault plasma hurdles, roll beneath orbital asteroid gates, and leap through **Orbital Slingshot Rings** to smash meteors in your path! Warp through 4 dazzling cosmic sectors every 500m.
+Weave around oncoming Vanguard Cruisers, Heavy Cargo Freighters, and Delta Interceptors as 3D warp stars and deep-space planets rush past you! Vault plasma laser barriers, slide under orbital laser gates, and leap through **Orbital Slingshot Rings** to blast straight through ships in your path!
 
 ### WHY YOU'LL LOVE RAIL RUSH
 - **Zero-Friction Swipe Controls:** Responsive left/right lane switching, snappy leaps, roll-unders, and mid-air fast-fall slams.

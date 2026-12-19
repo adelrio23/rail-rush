@@ -71,15 +71,18 @@ async function generateCosmicAppIcon(browser) {
       ctx.fillStyle = neb2;
       ctx.fillRect(0, 0, W, H);
 
-      // Starfield
-      for (let i = 0; i < 95; i++) {
-        const sx = (i * 197 + 41) % W;
-        const sy = (i * 131 + 29) % 580;
-        const r = 1.5 + (i % 4) * 1.1;
-        ctx.fillStyle = i % 5 === 0 ? '#7BF8FF' : '#FFFDF2';
+      // 3D Hyperspace Radial Warp Star Streaks
+      ctx.lineCap = 'round';
+      for (let i = 0; i < 110; i++) {
+        const a = (i / 110) * Math.PI * 2 + (i % 7) * 0.08;
+        const r0 = 180 + (i % 5) * 95;
+        const r1 = r0 + 55 + (i % 4) * 42;
+        ctx.strokeStyle = i % 4 === 0 ? 'rgba(123, 248, 255, 0.85)' : 'rgba(255, 252, 240, 0.78)';
+        ctx.lineWidth = 2.5 + (i % 3) * 1.8;
         ctx.beginPath();
-        ctx.arc(sx, sy, r, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.moveTo(512 + Math.cos(a) * r0, 360 + Math.sin(a) * r0);
+        ctx.lineTo(512 + Math.cos(a) * r1, 360 + Math.sin(a) * r1);
+        ctx.stroke();
       }
 
       // Massive glowing Ringed Planet behind the Cosmic Star-Bridge
@@ -191,17 +194,26 @@ async function generateCosmicAppIcon(browser) {
       ctx.strokeStyle = '#FFF6C4'; ctx.lineWidth = 8; ctx.stroke();
       ctx.shadowBlur = 0;
 
-      // Suit & glowing visor
-      ctx.fillStyle = '#181446';
+      // Pearl-White Astronaut Space Suit & Reflective Curved Helmet Visor
+      ctx.fillStyle = '#2C3A66';
+      ctx.beginPath(); ctx.roundRect(-84, -172, 168, 112, 28); ctx.fill();
+      ctx.fillStyle = '#F4F8FF';
       ctx.strokeStyle = '#22F2FF';
       ctx.lineWidth = 10;
-      ctx.beginPath(); ctx.roundRect(-64, -185, 128, 168, 42); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = '#FF4FD8';
-      ctx.beginPath(); ctx.roundRect(-30, -152, 60, 88, 20); ctx.fill();
+      ctx.beginPath(); ctx.roundRect(-64, -188, 128, 172, 42); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#18244A';
+      ctx.beginPath(); ctx.roundRect(-34, -152, 68, 56, 16); ctx.fill();
       ctx.fillStyle = '#22F2FF';
-      ctx.beginPath(); ctx.arc(0, -245, 58, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#FFF6C4';
-      ctx.beginPath(); ctx.roundRect(-42, -264, 84, 30, 15); ctx.fill();
+      ctx.beginPath(); ctx.arc(-12, -124, 11, 0, Math.PI * 2); ctx.arc(16, -124, 9, 0, Math.PI * 2); ctx.fill();
+      // Helmet & curved reflective visor
+      ctx.fillStyle = '#F4F8FF';
+      ctx.beginPath(); ctx.arc(0, -248, 62, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      const vg = ctx.createLinearGradient(-44, -274, 44, -222);
+      vg.addColorStop(0, '#2466B8'); vg.addColorStop(1, '#0C1E46');
+      ctx.fillStyle = vg;
+      ctx.beginPath(); ctx.roundRect(-46, -274, 92, 52, 24); ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.9)'; ctx.lineWidth = 9; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(-28, -260); ctx.quadraticCurveTo(0, -270, 26, -258); ctx.stroke();
       ctx.restore();
     </script></body></html>
   `);

@@ -1051,3 +1051,60 @@ html, body {
     padding: 24px;
   }
 }
+
+/* Commercial Star Hangar Hero Showcase & Rarity Pills */
+.hangar-showcase {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 14px;
+  margin-bottom: 12px;
+  border-radius: 18px;
+  background: radial-gradient(circle at 25% 50%, rgba(34, 242, 255, 0.22), rgba(20, 10, 56, 0.92) 72%);
+  border: 1.5px solid rgba(123, 248, 255, 0.45);
+  box-shadow: inset 0 0 24px rgba(34, 242, 255, 0.14);
+}
+.hangar-showcase.hidden { display: none; }
+#hangar-hero-canvas {
+  width: 96px;
+  height: 96px;
+  border-radius: 14px;
+  background: radial-gradient(circle at 50% 45%, rgba(62, 26, 138, 0.85), rgba(8, 4, 28, 0.96));
+  border: 1.5px solid rgba(123, 248, 255, 0.35);
+  flex-shrink: 0;
+}
+.hangar-showcase-info {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  text-align: left;
+}
+.hangar-showcase-info h3 {
+  margin: 0;
+  font-size: 20px;
+  color: #FFFFFF;
+}
+.hangar-showcase-info p {
+  margin: 0;
+  font-size: 13px;
+  color: #B9CCFF;
+}
+.rarity-pill {
+  display: inline-block;
+  align-self: flex-start;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1px;
+}
+.rarity-pill.starter { background: rgba(34, 242, 255, 0.22); color: #7BF8FF; border: 1px solid #22F2FF; }
+.rarity-pill.rare { background: rgba(68, 255, 154, 0.2); color: #7AFFB8; border: 1px solid #3BFF9C; }
+.rarity-pill.epic { background: rgba(255, 69, 102, 0.24); color: #FF94A8; border: 1px solid #FF4566; }
+.rarity-pill.legendary { background: rgba(255, 214, 68, 0.24); color: #FFF0A6; border: 1px solid #FFD644; }
+.card-title-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}

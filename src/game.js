@@ -1,4 +1,4 @@
-// Rail Rush: Sky Runner (Build 2) — Cosmic Star-Bridge 2.5D/3D Renderer, Planets, Slingshot Rings, Warp Sectors & UI
+// Space Runner (Build 3) — 3D Hyperspace Warp Starfield, Rushing Skybox Planets, 3D Spaceship Obstacles & 5 Space Characters
 import {
   RUNNERS,
   HOVERBOARDS,
@@ -59,11 +59,17 @@ function loadSave() {
     const raw = localStorage.getItem(SAVE_KEY);
     if (!raw) return base;
     const parsed = JSON.parse(raw);
-    return {
+    const merged = {
       ...base,
       ...parsed,
       stock: { ...base.stock, ...(parsed.stock || {}) },
     };
+    // Migrate legacy runner IDs cleanly to Astronaut starter
+    const validIds = new Set(RUNNERS.map((r) => r.id));
+    if (!validIds.has(merged.selectedRunner)) merged.selectedRunner = 'astronaut';
+    merged.unlockedRunners = (merged.unlockedRunners || []).filter((id) => validIds.has(id));
+    if (!merged.unlockedRunners.includes('astronaut')) merged.unlockedRunners.unshift('astronaut');
+    return merged;
   } catch (_) {
     return base;
   }
@@ -85,6 +91,8 @@ setHapticsEnabled(save.hapticsEnabled);
 // DOM refs
 const canvas = document.getElementById('game-canvas');
 const ctx = canvas.getContext('2d');
+const hangarCanvas = document.getElementById('hangar-hero-canvas');
+const hangarCtx = hangarCanvas ? hangarCanvas.getContext('2d') : null;
 
 const homeScreen = document.getElementById('home-screen');
 const hudScreen = document.getElementById('hud-screen');
@@ -121,6 +129,7 @@ const globalToast = document.getElementById('global-toast');
 let mode = 'home';
 let engine = null;
 let garageTab = 'runners';
+let previewRunnerId = save.selectedRunner;
 let viewW = 440;
 let viewH = 956;
 let dpr = 2;
@@ -140,26 +149,57 @@ const particles = [];
 const shockwaves = [];
 const popups = [];
 
-const speedLines = Array.from({ length: 28 }, (_, i) => ({
-  angle: (i / 28) * Math.PI * 2,
-  dist: 0.22 + (i % 5) * 0.14,
-  len: 44 + (i % 4) * 30,
-  speed: 1.7 + (i % 3) * 0.65,
+// --- TRUE 3D HYPERSPACE WARP STARFIELD (200 stars rushing TOWARD camera!) ---
+function makeWarpStar(randomZ = true) {
+  const angle = Math.random() * Math.PI * 2;
+  const radius = 0.14 + Math.random() * 1.45;
+  return {
+    x: Math.cos(angle) * radius,
+    y: Math.sin(angle) * radius * 0.85 - 0.08,
+    z: randomZ ? 0.15 + Math.random() * 3.8 : 3.6 + Math.random() * 0.6,
+    prevZ: 4.0,
+    hue: Math.random() < 0.25 ? '#7BF8FF' : Math.random() < 0.2 ? '#FFE6A3' : '#FFFFFF',
+    size: 0.7 + Math.random() * 1.3,
+  };
+}
+const warpStars = Array.from({ length: 200 }, () => makeWarpStar(true));
+
+// --- APPROACHING NEBULA WISPS (drifting outward from vanishing point) ---
+const warpNebulae = Array.from({ length: 6 }, (_, i) => ({
+  side: i % 2 === 0 ? -1 : 1,
+  x: (i % 2 === 0 ? -1 : 1) * (0.4 + (i % 3) * 0.22),
+  y: -0.26 - (i % 3) * 0.14,
+  z: 0.8 + i * 0.55,
+  tint: i % 2,
 }));
 
-// Multi-layer deep-space starfield & drifting nebula clouds
-const deepStars = Array.from({ length: 72 }, (_, i) => ({
-  x: ((i * 73 + 17) % 1000) / 1000,
-  y: ((i * 41 + 9) % 620) / 1000,
-  r: 0.7 + (i % 4) * 0.55,
-  tw: i * 0.9,
-  layer: i % 3,
-}));
-
-const nebulaClouds = [
-  { x: 0.18, y: 0.20, rx: 0.34, ry: 0.14, rot: -0.25, speed: 0.08 },
-  { x: 0.82, y: 0.24, rx: 0.36, ry: 0.15, rot: 0.22, speed: 0.06 },
-  { x: 0.50, y: 0.14, rx: 0.42, ry: 0.12, rot: 0.05, speed: 0.05 },
+// --- RUSHING DEEP-SPACE SKYBOX PLANETS & MOONS (sweep past left/right flanks!) ---
+const SKYBOX_PLANET_THEMES = [
+  { kind: 'ringed', c0: '#FFF0B8', c1: '#FF7B47', c2: '#9E2478', c3: '#2D0A4E', ring: '#7BF8FF' },
+  { kind: 'moon', c0: '#FFFFFF', c1: '#B6DCFF', c2: '#4A6FA8', c3: '#1A2454' },
+  { kind: 'gas', c0: '#D4FFF2', c1: '#22D8FF', c2: '#5E24B8', c3: '#1A0A4A' },
+  { kind: 'ringed', c0: '#FFD4FF', c1: '#B852FF', c2: '#5B1A9E', c3: '#1D0640', ring: '#FFE49E' },
+];
+let nextSkyboxId = 0;
+function makeSkyboxPlanet(zInit) {
+  const id = nextSkyboxId++;
+  const side = id % 2 === 0 ? -1 : 1;
+  const theme = SKYBOX_PLANET_THEMES[id % SKYBOX_PLANET_THEMES.length];
+  return {
+    id,
+    side,
+    x: side * (1.25 + (id % 3) * 0.35),
+    y: -0.42 - (id % 3) * 0.16,
+    z: zInit,
+    baseR: 52 + (id % 3) * 18,
+    theme,
+  };
+}
+const skyboxPlanets = [
+  makeSkyboxPlanet(1.25),
+  makeSkyboxPlanet(2.35),
+  makeSkyboxPlanet(3.45),
+  makeSkyboxPlanet(4.55),
 ];
 
 function resize() {
@@ -205,7 +245,7 @@ function triggerShake(mag = 8, dur = 0.22) {
 function spawnParticles(sx, sy, color, count = 10, speed = 180, isShard = false) {
   if (save.reduceMotion) count = Math.min(count, 5);
   for (let i = 0; i < count; i++) {
-    const a = (isShard ? (i / count) * Math.PI * 2 + (Math.random() - 0.5) * 0.2 : Math.random() * Math.PI * 2);
+    const a = isShard ? (i / count) * Math.PI * 2 + (Math.random() - 0.5) * 0.2 : Math.random() * Math.PI * 2;
     const sp = speed * (0.45 + Math.random() * 0.85);
     particles.push({
       x: sx,
@@ -239,8 +279,8 @@ function project(laneX, y, z) {
   const zClamped = Math.max(-1.5, z + pull * 2.4);
   const focal = 11.5;
   const scale = focal / (focal + zClamped + 3.2);
-  const curve = engine ? engine.trackCurve : Math.sin(animTime * 0.42) * 0.32;
-  const curveOffset = curve * zClamped * zClamped * 0.046 * (viewW / 440);
+  const curve = engine ? engine.trackCurve : Math.sin(animTime * 0.42) * 0.26;
+  const curveOffset = curve * zClamped * zClamped * 0.044 * (viewW / 440);
   const trackHalfW = Math.min(viewW * 0.42, 235);
   const laneSpacing = trackHalfW * 0.64;
   const x = viewW * 0.5 + (laneX - 1) * laneSpacing * scale * 1.48 + curveOffset;
@@ -255,6 +295,317 @@ function getEquippedRunner() {
 
 function getEquippedBoard() {
   return HOVERBOARDS.find((b) => b.id === save.selectedBoard) || HOVERBOARDS[0];
+}
+
+// --- Expressive Space Character Renderer (Used in Gameplay, Home Screen & Hangar Hero Showcase!) ---
+function drawSpaceCharacter(c, runner, opts = {}) {
+  const {
+    s = 1,
+    t = animTime,
+    isRolling = false,
+    isJumping = false,
+    isJet = false,
+    isFever = false,
+    isSlingshot = false,
+    isShield = false,
+    board = getEquippedBoard(),
+    showBoard = true,
+  } = opts;
+
+  c.save();
+
+  // Hoverboard under feet
+  if (showBoard) {
+    const boardY = -4 * s;
+    c.save();
+    c.shadowColor = isSlingshot ? '#3BFF9C' : isFever ? '#FF4FD8' : board.primary;
+    c.shadowBlur = isShield || isFever || isSlingshot ? 22 : 11;
+    c.fillStyle = board.primary;
+    c.beginPath();
+    c.roundRect(-24 * s, boardY, 48 * s, 10 * s, 5 * s);
+    c.fill();
+    c.strokeStyle = isSlingshot ? '#3BFF9C' : board.accent;
+    c.lineWidth = 2.2 * s;
+    c.stroke();
+    c.restore();
+  }
+
+  // Twin Jetpack Thruster Flames (brighter on jump / jet / slingshot / fever)
+  const flamePower = isJet || isSlingshot || isFever ? 1.55 : isJumping ? 1.2 : 0.72;
+  const flameLen = (18 + Math.sin(t * 42) * 5) * s * flamePower;
+  const jetCol = isSlingshot ? '#3BFF9C' : runner.id === 'gold' ? '#FFE47A' : runner.jet || '#22F2FF';
+  for (const fx of [-11 * s, 11 * s]) {
+    const fy = isRolling ? -14 * s : -26 * s;
+    const fg = c.createLinearGradient(fx, fy, fx, fy + flameLen);
+    fg.addColorStop(0, '#FFFFFF');
+    fg.addColorStop(0.45, jetCol);
+    fg.addColorStop(1, 'rgba(34,242,255,0)');
+    c.fillStyle = fg;
+    c.beginPath();
+    c.moveTo(fx - 4.5 * s, fy);
+    c.lineTo(fx + 4.5 * s, fy);
+    c.lineTo(fx, fy + flameLen);
+    c.closePath();
+    c.fill();
+  }
+
+  if (isRolling) {
+    // Low aerodynamic slide tuck!
+    c.fillStyle = runner.suit;
+    c.beginPath();
+    c.ellipse(0, -18 * s, 20 * s, 14 * s, 0, 0, Math.PI * 2);
+    c.fill();
+    c.strokeStyle = runner.secondary;
+    c.lineWidth = 2.6 * s;
+    c.stroke();
+    // Visor glint while tucked
+    c.fillStyle = runner.visor;
+    c.beginPath();
+    c.roundRect(-10 * s, -23 * s, 20 * s, 8 * s, 4 * s);
+    c.fill();
+    c.strokeStyle = 'rgba(255,255,255,0.75)';
+    c.lineWidth = 1.4 * s;
+    c.beginPath();
+    c.moveTo(-6 * s, -20 * s);
+    c.lineTo(5 * s, -20 * s);
+    c.stroke();
+    c.restore();
+    return;
+  }
+
+  const stride = Math.sin(t * 14) * 7 * s;
+  const armSwing = Math.cos(t * 14) * 6 * s;
+
+  // Star Captain flowing energy mantle behind torso
+  if (runner.id === 'captain') {
+    const wave = Math.sin(t * 9) * 5 * s;
+    const cg = c.createLinearGradient(0, -54 * s, 0, -8 * s);
+    cg.addColorStop(0, '#FF3B6B');
+    cg.addColorStop(1, 'rgba(130, 36, 255, 0.25)');
+    c.fillStyle = cg;
+    c.beginPath();
+    c.moveTo(-14 * s, -52 * s);
+    c.lineTo(14 * s, -52 * s);
+    c.lineTo(22 * s + wave, -10 * s);
+    c.lineTo(-22 * s + wave, -10 * s);
+    c.closePath();
+    c.fill();
+  }
+
+  // Jetpack backpack pods behind shoulders
+  c.fillStyle = runner.id === 'gold' ? '#C47A00' : '#2C3A66';
+  c.strokeStyle = runner.secondary;
+  c.lineWidth = 1.6 * s;
+  c.beginPath();
+  c.roundRect(-17 * s, -52 * s, 34 * s, 24 * s, 7 * s);
+  c.fill();
+  c.stroke();
+
+  // Animated Legs & Space Boots
+  c.lineCap = 'round';
+  c.strokeStyle = runner.suit;
+  c.lineWidth = 8.5 * s;
+  c.beginPath();
+  c.moveTo(-7 * s, -24 * s);
+  c.lineTo(-8 * s, -6 * s + stride * 0.45);
+  c.moveTo(7 * s, -24 * s);
+  c.lineTo(8 * s, -6 * s - stride * 0.45);
+  c.stroke();
+
+  // Boot cuffs
+  c.fillStyle = runner.secondary;
+  c.beginPath();
+  c.roundRect(-12 * s, -9 * s + stride * 0.45, 9 * s, 5 * s, 2.5 * s);
+  c.roundRect(3 * s, -9 * s - stride * 0.45, 9 * s, 5 * s, 2.5 * s);
+  c.fill();
+
+  // Animated Arms
+  c.strokeStyle = runner.suit;
+  c.lineWidth = 6.5 * s;
+  c.beginPath();
+  c.moveTo(-15 * s, -48 * s);
+  c.lineTo(-21 * s, -32 * s + armSwing * 0.6);
+  c.moveTo(15 * s, -48 * s);
+  c.lineTo(21 * s, -32 * s - armSwing * 0.6);
+  c.stroke();
+
+  // Space Suit Torso with shoulder/chest trim
+  const torsoGrad = c.createLinearGradient(-15 * s, -56 * s, 15 * s, -22 * s);
+  if (runner.id === 'gold') {
+    torsoGrad.addColorStop(0, '#FFF6B8');
+    torsoGrad.addColorStop(0.5, '#FFD038');
+    torsoGrad.addColorStop(1, '#B86B00');
+  } else if (runner.id === 'astronaut') {
+    torsoGrad.addColorStop(0, '#FFFFFF');
+    torsoGrad.addColorStop(0.65, '#DCE8FA');
+    torsoGrad.addColorStop(1, '#9CB4D8');
+  } else {
+    torsoGrad.addColorStop(0, runner.primary);
+    torsoGrad.addColorStop(1, runner.suit);
+  }
+  c.fillStyle = torsoGrad;
+  c.beginPath();
+  c.roundRect(-15 * s, -56 * s, 30 * s, 34 * s, 10 * s);
+  c.fill();
+  c.strokeStyle = runner.secondary;
+  c.lineWidth = 2.2 * s;
+  c.stroke();
+
+  // Chest control module / glowing core
+  c.fillStyle = runner.id === 'droid' ? '#0C1628' : '#18244A';
+  c.beginPath();
+  c.roundRect(-8 * s, -49 * s, 16 * s, 13 * s, 4 * s);
+  c.fill();
+  c.fillStyle = runner.secondary;
+  c.beginPath();
+  c.arc(-3 * s, -42.5 * s, 2.6 * s, 0, Math.PI * 2);
+  c.arc(3.5 * s, -42.5 * s, 2.2 * s, 0, Math.PI * 2);
+  c.fill();
+
+  // Character-Specific Head / Helmet!
+  if (runner.id === 'alien') {
+    // Glowing bobbing antennae
+    const antWiggle = Math.sin(t * 10) * 2.5 * s;
+    c.strokeStyle = '#44FF9A';
+    c.lineWidth = 2.5 * s;
+    c.beginPath();
+    c.moveTo(-6 * s, -79 * s);
+    c.lineTo(-11 * s + antWiggle, -91 * s);
+    c.moveTo(6 * s, -79 * s);
+    c.lineTo(11 * s - antWiggle, -91 * s);
+    c.stroke();
+    c.fillStyle = '#B8FFD8';
+    c.beginPath();
+    c.arc(-11 * s + antWiggle, -91 * s, 3.2 * s, 0, Math.PI * 2);
+    c.arc(11 * s - antWiggle, -91 * s, 3.2 * s, 0, Math.PI * 2);
+    c.fill();
+
+    // Emerald alien head
+    const ag = c.createRadialGradient(-4 * s, -74 * s, 2 * s, 0, -70 * s, 15 * s);
+    ag.addColorStop(0, '#B8FFD8');
+    ag.addColorStop(0.55, '#2CE684');
+    ag.addColorStop(1, '#0E7A48');
+    c.fillStyle = ag;
+    c.beginPath();
+    c.ellipse(0, -70 * s, 13 * s, 14.5 * s, 0, 0, Math.PI * 2);
+    c.fill();
+    // Large expressive cosmos eyes
+    c.fillStyle = '#081224';
+    c.beginPath();
+    c.ellipse(-5 * s, -70 * s, 3.6 * s, 5 * s, -0.2, 0, Math.PI * 2);
+    c.ellipse(5 * s, -70 * s, 3.6 * s, 5 * s, 0.2, 0, Math.PI * 2);
+    c.fill();
+    c.fillStyle = '#7BF8FF';
+    c.beginPath();
+    c.arc(-5.6 * s, -71.5 * s, 1.3 * s, 0, Math.PI * 2);
+    c.arc(4.4 * s, -71.5 * s, 1.3 * s, 0, Math.PI * 2);
+    c.fill();
+  } else if (runner.id === 'droid') {
+    // Angular chrome android head + glowing optic visor
+    c.fillStyle = '#CFE4FA';
+    c.strokeStyle = '#00E5FF';
+    c.lineWidth = 2.2 * s;
+    c.beginPath();
+    c.roundRect(-13 * s, -83 * s, 26 * s, 23 * s, 6 * s);
+    c.fill();
+    c.stroke();
+    // Glowing optic scanner bar
+    c.fillStyle = '#081224';
+    c.beginPath();
+    c.roundRect(-10 * s, -76 * s, 20 * s, 8 * s, 3 * s);
+    c.fill();
+    c.fillStyle = '#FF3B7A';
+    c.shadowColor = '#FF3B7A';
+    c.shadowBlur = 10;
+    c.beginPath();
+    c.roundRect(-7 * s, -73.5 * s, 14 * s, 3.2 * s, 1.6 * s);
+    c.fill();
+    c.shadowBlur = 0;
+  } else {
+    // Sleek Space Helmet (Astronaut, Star Captain, Gold Suit)
+    const hg = c.createRadialGradient(-5 * s, -76 * s, 2 * s, 0, -70 * s, 15 * s);
+    if (runner.id === 'gold') {
+      hg.addColorStop(0, '#FFFBE0');
+      hg.addColorStop(0.5, '#FFD644');
+      hg.addColorStop(1, '#B86E00');
+    } else if (runner.id === 'captain') {
+      hg.addColorStop(0, '#FF8AA0');
+      hg.addColorStop(0.5, '#E62E58');
+      hg.addColorStop(1, '#580D32');
+    } else {
+      hg.addColorStop(0, '#FFFFFF');
+      hg.addColorStop(0.65, '#E2ECFC');
+      hg.addColorStop(1, '#9AB0D4');
+    }
+    c.fillStyle = hg;
+    c.beginPath();
+    c.arc(0, -70 * s, 14.5 * s, 0, Math.PI * 2);
+    c.fill();
+    c.strokeStyle = runner.secondary;
+    c.lineWidth = 2 * s;
+    c.stroke();
+
+    // Reflective curved helmet visor with bright specular highlight glint
+    const vg = c.createLinearGradient(-10 * s, -76 * s, 10 * s, -64 * s);
+    vg.addColorStop(0, runner.id === 'captain' ? '#7BF8FF' : '#2466B8');
+    vg.addColorStop(1, runner.visor);
+    c.fillStyle = vg;
+    c.beginPath();
+    c.roundRect(-10.5 * s, -76.5 * s, 21 * s, 12.5 * s, 6 * s);
+    c.fill();
+
+    // Curved specular visor glint
+    c.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+    c.lineWidth = 2.2 * s;
+    c.lineCap = 'round';
+    c.beginPath();
+    c.moveTo(-6.5 * s, -73 * s);
+    c.quadraticCurveTo(0, -75 * s, 5.5 * s, -72.5 * s);
+    c.stroke();
+  }
+
+  // Energy Shield / Slingshot Aura Dome
+  if (isShield || isSlingshot) {
+    const col = isSlingshot ? '#3BFF9C' : isFever ? '#FFD13B' : '#22F2FF';
+    c.strokeStyle = col;
+    c.lineWidth = 3 * s;
+    c.fillStyle = isSlingshot ? 'rgba(59, 255, 156, 0.16)' : 'rgba(34, 242, 255, 0.14)';
+    c.beginPath();
+    c.arc(0, -38 * s, 48 * s, 0, Math.PI * 2);
+    c.fill();
+    c.stroke();
+  }
+
+  c.restore();
+}
+
+// Render the live animated Star Hangar Hero Showcase
+function drawHangarHeroShowcase() {
+  if (!hangarCtx || modalGarage.classList.contains('hidden') || garageTab !== 'runners') return;
+  const runner = RUNNERS.find((r) => r.id === previewRunnerId) || getEquippedRunner();
+  const W = hangarCanvas.width;
+  const H = hangarCanvas.height;
+  hangarCtx.clearRect(0, 0, W, H);
+
+  // Cosmic halo behind hero
+  const bg = hangarCtx.createRadialGradient(W * 0.5, H * 0.48, 12, W * 0.5, H * 0.48, W * 0.48);
+  bg.addColorStop(0, runner.id === 'gold' ? 'rgba(255, 214, 68, 0.36)' : 'rgba(34, 242, 255, 0.32)');
+  bg.addColorStop(1, 'rgba(8, 4, 28, 0)');
+  hangarCtx.fillStyle = bg;
+  hangarCtx.fillRect(0, 0, W, H);
+
+  // Glowing platform ring
+  hangarCtx.strokeStyle = runner.secondary;
+  hangarCtx.lineWidth = 3;
+  hangarCtx.beginPath();
+  hangarCtx.ellipse(W * 0.5, H * 0.86, 56, 14, 0, 0, Math.PI * 2);
+  hangarCtx.stroke();
+
+  const bob = Math.sin(animTime * 3.6) * 5;
+  hangarCtx.save();
+  hangarCtx.translate(W * 0.5, H * 0.84 + bob);
+  drawSpaceCharacter(hangarCtx, runner, { s: 1.55, t: animTime, showBoard: true });
+  hangarCtx.restore();
 }
 
 // --- UI Sync ---
@@ -381,7 +732,7 @@ function renderShop() {
     <div class="shop-card">
       <div class="card-art">${SHOP_ART.free_ad}</div>
       <div class="card-info">
-        <h3>Free Sky Coins</h3>
+        <h3>Free Star Coins</h3>
         <p>Watch a short video for +75 Coins.</p>
       </div>
       <button class="card-cta mint" data-free-ad="1">+75 FREE</button>
@@ -398,24 +749,58 @@ function openShop(fromRevive = false) {
   modalShop.classList.remove('hidden');
 }
 
-// --- Garage Modal ---
+// --- Commercial Star Hangar Modal ---
+function renderRunnerCardIcon(r) {
+  if (r.id === 'alien') {
+    return `<svg viewBox="0 0 36 36"><line x1="13" y1="8" x2="10" y2="3" stroke="#44FF9A" stroke-width="2"/><line x1="23" y1="8" x2="26" y2="3" stroke="#44FF9A" stroke-width="2"/><circle cx="10" cy="3" r="1.8" fill="#B8FFD8"/><circle cx="26" cy="3" r="1.8" fill="#B8FFD8"/><ellipse cx="18" cy="12" rx="7" ry="7.5" fill="#32E685"/><ellipse cx="15" cy="12" rx="2" ry="2.8" fill="#081224"/><ellipse cx="21" cy="12" rx="2" ry="2.8" fill="#081224"/><path d="M11 22c0-2.5 3-4.5 7-4.5s7 2 7 4.5l-2 10H13l-2-10z" fill="#2B1458" stroke="#44FF9A" stroke-width="1.8"/></svg>`;
+  }
+  if (r.id === 'droid') {
+    return `<svg viewBox="0 0 36 36"><rect x="10" y="5" width="16" height="13" rx="3.5" fill="#CFE4FA" stroke="#00E5FF" stroke-width="1.8"/><rect x="12" y="9" width="12" height="4.5" rx="2" fill="#081224"/><rect x="14" y="10.4" width="8" height="1.8" rx="1" fill="#FF3B7A"/><path d="M10 21c0-2 3-3.5 8-3.5s8 1.5 8 3.5l-2 11H12l-2-11z" fill="#24344D" stroke="#00E5FF" stroke-width="1.8"/></svg>`;
+  }
+  if (r.id === 'captain') {
+    return `<svg viewBox="0 0 36 36"><path d="M8 20l20 0 3 13H5z" fill="#FF3B6B" opacity="0.5"/><circle cx="18" cy="11.5" r="7" fill="#E62E58" stroke="#FFD13B" stroke-width="1.6"/><rect x="13" y="9" width="10" height="5" rx="2.5" fill="#7BF8FF"/><path d="M11 21c0-2.5 3-4 7-4s7 1.5 7 4l-2 11H13l-2-11z" fill="#251052" stroke="#FFD13B" stroke-width="1.8"/></svg>`;
+  }
+  if (r.id === 'gold') {
+    return `<svg viewBox="0 0 36 36"><circle cx="18" cy="11.5" r="7" fill="#FFD644" stroke="#FFF6C4" stroke-width="1.8"/><rect x="13" y="9" width="10" height="5" rx="2.5" fill="#1A1038"/><line x1="15" y1="10.5" x2="21" y2="10.5" stroke="#FFF6C4" stroke-width="1.3" stroke-linecap="round"/><path d="M11 21c0-2.5 3-4 7-4s7 1.5 7 4l-2 11H13l-2-11z" fill="#E89B10" stroke="#FFF6C4" stroke-width="1.8"/></svg>`;
+  }
+  return `<svg viewBox="0 0 36 36"><circle cx="18" cy="11.5" r="7" fill="#F4F8FF" stroke="#22F2FF" stroke-width="1.8"/><rect x="13" y="9" width="10" height="5" rx="2.5" fill="#102A5C"/><line x1="15" y1="10.5" x2="21" y2="10.5" stroke="#FFFFFF" stroke-width="1.3" stroke-linecap="round"/><path d="M11 21c0-2.5 3-4 7-4s7 1.5 7 4l-2 11H13l-2-11z" fill="#E6EEFA" stroke="#22F2FF" stroke-width="1.8"/></svg>`;
+}
+
+function updateHangarShowcase() {
+  const showcase = document.getElementById('hangar-showcase');
+  if (!showcase) return;
+  showcase.classList.toggle('hidden', garageTab !== 'runners');
+  if (garageTab !== 'runners') return;
+  const r = RUNNERS.find((x) => x.id === previewRunnerId) || getEquippedRunner();
+  const pill = document.getElementById('hangar-rarity');
+  pill.textContent = r.rarity || 'STARTER';
+  pill.className = `rarity-pill ${(r.rarity || 'starter').toLowerCase()}`;
+  document.getElementById('hangar-hero-name').textContent = r.name;
+  document.getElementById('hangar-hero-tagline').textContent = r.tagline;
+  drawHangarHeroShowcase();
+}
+
 function renderGarage() {
   document.getElementById('garage-coin-val').textContent = String(save.coins);
   document.getElementById('tab-runners').classList.toggle('active', garageTab === 'runners');
   document.getElementById('tab-boards').classList.toggle('active', garageTab === 'boards');
+  updateHangarShowcase();
   const list = document.getElementById('garage-list');
 
   if (garageTab === 'runners') {
     list.innerHTML = RUNNERS.map((r) => {
       const unlocked = save.unlockedRunners.includes(r.id);
       const equipped = save.selectedRunner === r.id;
-      const art = `<svg viewBox="0 0 36 36"><circle cx="18" cy="11" r="6.5" fill="${r.primary}"/><rect x="13" y="9" width="10" height="4" rx="2" fill="${r.visor}"/><path d="M11 20c0-3 3-5 7-5s7 2 7 5l-2 11H13l-2-11z" fill="${r.suit}" stroke="${r.secondary}" stroke-width="2"/></svg>`;
+      const rarityClass = (r.rarity || 'starter').toLowerCase();
       const ctaText = equipped ? 'EQUIPPED' : unlocked ? 'EQUIP' : `${r.cost} c`;
       return `
-        <div class="garage-card">
-          <div class="card-art">${art}</div>
+        <div class="garage-card ${previewRunnerId === r.id ? 'featured' : ''}" data-preview="${r.id}">
+          <div class="card-art">${renderRunnerCardIcon(r)}</div>
           <div class="card-info">
-            <h3>${r.name}</h3>
+            <div class="card-title-row">
+              <h3>${r.name}</h3>
+              <span class="rarity-pill ${rarityClass}">${r.rarity}</span>
+            </div>
             <p>${r.tagline}</p>
           </div>
           <button class="card-cta ${equipped ? 'equipped' : ''}" data-runner="${r.id}">${ctaText}</button>
@@ -433,7 +818,7 @@ function renderGarage() {
           <div class="card-art">${art}</div>
           <div class="card-info">
             <h3>${b.name}</h3>
-            <p>Cosmic Star-Bridge Board</p>
+            <p>Neon-Glass Star Board</p>
           </div>
           <button class="card-cta ${equipped ? 'equipped' : ''}" data-board="${b.id}">${ctaText}</button>
         </div>
@@ -444,6 +829,7 @@ function renderGarage() {
 
 function openGarage() {
   sfxClick();
+  previewRunnerId = save.selectedRunner;
   renderGarage();
   modalGarage.classList.remove('hidden');
 }
@@ -700,17 +1086,26 @@ document.getElementById('tab-boards').addEventListener('click', () => {
 document.getElementById('garage-list').addEventListener('click', (e) => {
   const rBtn = e.target.closest('[data-runner]');
   if (rBtn) {
+    previewRunnerId = rBtn.dataset.runner;
     const res = purchaseRunner(save, rBtn.dataset.runner);
     if (res.ok) {
       persistSave();
       syncHomeUI();
       renderGarage();
       res.unlocked ? sfxPurchase() : sfxClick();
-      showGlobalToast(res.unlocked ? `Unlocked ${res.runner.name}!` : 'Runner Equipped');
+      showGlobalToast(res.unlocked ? `Unlocked ${res.runner.name}!` : `${res.runner.name} Equipped`);
     } else {
       sfxInvalidEdge();
+      renderGarage();
       showGlobalToast(`Need ${res.needed} more coins`);
     }
+    return;
+  }
+  const previewCard = e.target.closest('[data-preview]');
+  if (previewCard) {
+    sfxClick();
+    previewRunnerId = previewCard.dataset.preview;
+    renderGarage();
     return;
   }
   const bBtn = e.target.closest('[data-board]');
@@ -908,7 +1303,7 @@ function processEngineEvents() {
         triggerShake(6, 0.15);
         spawnShockwave(pPos.x, pPos.y, ev.slingshot ? '#3BFF9C' : '#FFD13B', 130);
         spawnParticles(pPos.x, pPos.y, ev.slingshot ? '#7BF8FF' : '#FFD13B', 18, 280, true);
-        spawnPopup(pPos.x, pPos.y - 46, `+${ev.pts || 75} SHATTER!`, ev.slingshot ? '#3BFF9C' : '#FF87E5');
+        spawnPopup(pPos.x, pPos.y - 46, `+${ev.pts || 150} SHIP SMASH!`, ev.slingshot ? '#3BFF9C' : '#FF87E5');
         break;
       case 'shield_break':
         sfxShieldBreak();
@@ -924,7 +1319,7 @@ function processEngineEvents() {
       case 'tutorial_complete':
         persistSave();
         sfxFeverStart();
-        showHudToast('READY TO RUSH!');
+        showHudToast('READY TO WARP!');
         break;
       case 'tutorial_stumble':
         sfxInvalidEdge();
@@ -932,7 +1327,6 @@ function processEngineEvents() {
         showHudToast('TRY THE SWIPE CUE!');
         break;
       case 'crash_impact': {
-        // Clean 3-phase death animation: crisp radial flash + shockwave + 32 energy shards + starlight dissolve
         sfxCrash();
         screenFlash = 0.52;
         screenFlashColor = '140, 244, 255';
@@ -953,7 +1347,7 @@ function processEngineEvents() {
   }
 }
 
-// --- Cosmic Star-Bridge & Planets 2.5D/3D Renderer ---
+// --- 3D HYPERSPACE WARP SKYBOX & RUSHING DEEP-SPACE PLANETS ---
 function getBlendedSector() {
   const curIdx = engine ? engine.sectorIndex : 0;
   const prevIdx = engine ? engine.prevSectorIndex : 0;
@@ -975,145 +1369,156 @@ function getBlendedSector() {
   };
 }
 
-function drawCosmicWorld(sector, isFever, isSlingshot) {
-  const horizonY = viewH * 0.35;
+function updateAndDrawHyperspaceWorld(dt, sector, isFever, isSlingshot) {
+  const vpX = viewW * 0.5 + (engine ? engine.trackCurve * 26 : 0);
+  const vpY = viewH * 0.35;
+  const simSpeed = engine ? engine.speed * engine.timeScale : 16;
+  const warpBoost = isSlingshot ? 2.4 : isFever ? 1.9 : 1.0;
+  const dz = (simSpeed * 0.052 * warpBoost) * dt;
 
   // 1. Deep-space cosmic sky gradient (smoothly cross-faded across 4 sectors)
   const sky = ctx.createLinearGradient(0, 0, 0, viewH);
-  sky.addColorStop(0, isFever ? '#12043A' : sector.skyTop);
-  sky.addColorStop(0.22, isFever ? '#4E0B82' : sector.skyMid);
-  sky.addColorStop(0.35, isFever ? '#FF269E' : sector.skyLow);
-  sky.addColorStop(0.41, isFever ? '#FFE169' : sector.skyHorizon);
-  sky.addColorStop(0.55, '#120830');
-  sky.addColorStop(1, '#060314');
+  sky.addColorStop(0, isFever ? '#0C022A' : sector.skyTop);
+  sky.addColorStop(0.22, isFever ? '#420874' : sector.skyMid);
+  sky.addColorStop(0.35, isFever ? '#E61E8C' : sector.skyLow);
+  sky.addColorStop(0.41, isFever ? '#FFD866' : sector.skyHorizon);
+  sky.addColorStop(0.56, '#0E0628');
+  sky.addColorStop(1, '#050210');
   ctx.fillStyle = sky;
   ctx.fillRect(0, 0, viewW, viewH);
 
-  // 2. Drifting parallax nebula clouds
-  for (let i = 0; i < nebulaClouds.length; i++) {
-    const nc = nebulaClouds[i];
-    const cx = ((nc.x + Math.sin(animTime * nc.speed + i) * 0.04) * viewW);
-    const cy = nc.y * viewH;
-    const rx = nc.rx * viewW;
-    const ry = nc.ry * viewH;
-    ctx.save();
-    ctx.translate(cx, cy);
-    ctx.rotate(nc.rot);
-    const ng = ctx.createRadialGradient(0, 0, 10, 0, 0, rx);
-    ng.addColorStop(0, i % 2 === 0 ? sector.nebulaA : sector.nebulaB);
+  // 2. Approaching Nebula Clouds drifting outward from vanishing point
+  for (const nc of warpNebulae) {
+    nc.z -= dz * 0.35;
+    if (nc.z <= 0.25) nc.z = 3.8;
+    const sx = vpX + (nc.x / nc.z) * viewW * 0.45;
+    const sy = vpY + (nc.y / nc.z) * viewH * 0.38;
+    const rad = Math.min(viewW * 0.5, (140 / nc.z));
+    const ng = ctx.createRadialGradient(sx, sy, 8, sx, sy, rad);
+    ng.addColorStop(0, nc.tint === 0 ? sector.nebulaA : sector.nebulaB);
     ng.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.fillStyle = ng;
-    ctx.scale(1, ry / rx);
     ctx.beginPath();
-    ctx.arc(0, 0, rx, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-  }
-
-  // 3. Multi-layer twinkling starfield
-  const starDrift = (engine ? engine.distance * 0.0004 : animTime * 0.008);
-  for (const s of deepStars) {
-    const sx = ((s.x + starDrift * (s.layer + 1) * 0.05) % 1) * viewW;
-    const sy = s.y * viewH;
-    const a = 0.35 + 0.65 * Math.abs(Math.sin(animTime * (1.2 + s.layer * 0.5) + s.tw));
-    ctx.fillStyle = `rgba(230, 248, 255, ${a.toFixed(2)})`;
-    ctx.beginPath();
-    ctx.arc(sx, sy, s.r, 0, Math.PI * 2);
+    ctx.arc(sx, sy, rad, 0, Math.PI * 2);
     ctx.fill();
   }
 
-  // 4. Distant glowing crescent moon (upper-right sky accent)
-  const moonX = viewW * 0.82;
-  const moonY = viewH * 0.16;
-  const moonR = Math.min(viewW * 0.055, 32);
-  ctx.save();
-  ctx.fillStyle = '#FFF5D4';
-  ctx.shadowColor = 'rgba(255, 240, 190, 0.7)';
-  ctx.shadowBlur = 16;
-  ctx.beginPath();
-  ctx.arc(moonX, moonY, moonR, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.shadowBlur = 0;
-  ctx.fillStyle = sector.skyMid;
-  ctx.beginPath();
-  ctx.arc(moonX + moonR * 0.38, moonY - moonR * 0.14, moonR * 0.88, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.restore();
+  // 3. TRUE 3D PERSPECTIVE HYPERSPACE STARFIELD (stars rush TOWARD camera with radial motion streaks!)
+  const projScale = Math.max(viewW, viewH) * 0.58;
+  ctx.lineCap = 'round';
+  for (const st of warpStars) {
+    st.prevZ = st.z;
+    st.z -= dz * (0.9 + st.size * 0.22);
+    if (st.z <= 0.08) {
+      const fresh = makeWarpStar(false);
+      st.x = fresh.x; st.y = fresh.y; st.z = fresh.z; st.prevZ = fresh.z + 0.04;
+      continue;
+    }
+    const sx = vpX + (st.x / st.z) * projScale;
+    const sy = vpY + (st.y / st.z) * projScale;
+    if (sx < -60 || sx > viewW + 60 || sy < -60 || sy > viewH + 60) {
+      const fresh = makeWarpStar(false);
+      st.x = fresh.x; st.y = fresh.y; st.z = fresh.z; st.prevZ = fresh.z + 0.04;
+      continue;
+    }
+    const streakZ = Math.min(4.2, st.prevZ + dz * (isSlingshot ? 4.2 : isFever ? 3.2 : 1.7));
+    const px = vpX + (st.x / streakZ) * projScale;
+    const py = vpY + (st.y / streakZ) * projScale;
 
-  // 5. Radiant Horizon Cosmic Star OR Ringed Gas Giant (Sector 3)
-  const orbR = Math.min(viewW * 0.22, 128);
-  const orbX = viewW * 0.5 + (engine ? engine.trackCurve * 24 : 0);
-  const orbY = horizonY - orbR * 0.16;
+    const proximity = Math.min(1, Math.max(0.15, 1.35 - st.z / 3.4));
+    ctx.strokeStyle = isSlingshot ? '#9EFFDC' : st.hue;
+    ctx.globalAlpha = proximity;
+    ctx.lineWidth = Math.max(1, st.size * (0.8 + proximity * (isSlingshot ? 2.4 : 1.5)));
+    ctx.beginPath();
+    ctx.moveTo(px, py);
+    ctx.lineTo(sx, sy);
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
 
-  const halo = ctx.createRadialGradient(orbX, orbY, orbR * 0.25, orbX, orbY, orbR * 2.2);
-  halo.addColorStop(0, isSlingshot ? 'rgba(120, 255, 220, 0.6)' : 'rgba(255, 224, 140, 0.52)');
-  halo.addColorStop(0.5, 'rgba(255, 92, 178, 0.22)');
-  halo.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  // 4. Radiant Horizon Cosmic Core / Ringed Giant (Sector 3)
+  const orbR = Math.min(viewW * 0.20, 118);
+  const orbY = vpY - orbR * 0.14;
+  const halo = ctx.createRadialGradient(vpX, orbY, orbR * 0.2, vpX, orbY, orbR * 2.1);
+  halo.addColorStop(0, isSlingshot ? 'rgba(90, 255, 210, 0.55)' : 'rgba(255, 218, 130, 0.48)');
+  halo.addColorStop(0.55, 'rgba(255, 79, 216, 0.18)');
+  halo.addColorStop(1, 'rgba(0,0,0,0)');
   ctx.fillStyle = halo;
   ctx.beginPath();
-  ctx.arc(orbX, orbY, orbR * 2.2, 0, Math.PI * 2);
+  ctx.arc(vpX, orbY, orbR * 2.1, 0, Math.PI * 2);
   ctx.fill();
 
-  if (sector.hasRingedHorizon) {
-    // Massive ringed gas giant rising behind the horizon in Sector 3!
-    ctx.save();
-    ctx.translate(orbX, orbY);
-    // Back ring half
-    ctx.strokeStyle = 'rgba(255, 210, 255, 0.55)';
-    ctx.lineWidth = 10;
-    ctx.beginPath();
-    ctx.ellipse(0, 0, orbR * 1.85, orbR * 0.38, -0.22, Math.PI, Math.PI * 2);
-    ctx.stroke();
+  const sg = ctx.createRadialGradient(vpX - orbR * 0.2, orbY - orbR * 0.2, orbR * 0.1, vpX, orbY, orbR);
+  if (sector.id === 'emerald_nebula') {
+    sg.addColorStop(0, '#E8FFF6'); sg.addColorStop(0.5, '#3BFFB8'); sg.addColorStop(1, '#086E78');
+  } else if (sector.id === 'ringed_giant') {
+    sg.addColorStop(0, '#FFD4FF'); sg.addColorStop(0.45, '#A952FF'); sg.addColorStop(1, '#2D0E6E');
+  } else if (sector.id === 'aurora_core') {
+    sg.addColorStop(0, '#FFFFFF'); sg.addColorStop(0.45, '#86F4FF'); sg.addColorStop(1, '#A445FF');
+  } else {
+    sg.addColorStop(0, '#FFFAD0'); sg.addColorStop(0.5, '#FFBE42'); sg.addColorStop(1, '#E83288');
+  }
+  ctx.fillStyle = sg;
+  ctx.beginPath();
+  ctx.arc(vpX, orbY, orbR, 0, Math.PI * 2);
+  ctx.fill();
 
-    // Banded violet-rose planet sphere
-    const pg = ctx.createRadialGradient(-orbR * 0.35, -orbR * 0.35, orbR * 0.1, 0, 0, orbR);
-    pg.addColorStop(0, '#FFD4FF');
-    pg.addColorStop(0.45, '#A952FF');
-    pg.addColorStop(1, '#2D0E6E');
+  // 5. RUSHING DEEP-SPACE SKYBOX PLANETS & MOONS (scale up & sweep past left/right flanks!)
+  const sortedPlanets = [...skyboxPlanets].sort((a, b) => b.z - a.z);
+  for (const pl of sortedPlanets) {
+    pl.z -= dz * 0.52;
+    if (pl.z <= 0.24) {
+      const fresh = makeSkyboxPlanet(4.4 + Math.random() * 0.8);
+      pl.side = fresh.side; pl.x = fresh.x; pl.y = fresh.y; pl.z = fresh.z; pl.baseR = fresh.baseR; pl.theme = fresh.theme;
+      continue;
+    }
+    const sx = vpX + (pl.x / pl.z) * viewW * 0.34;
+    const sy = vpY + (pl.y / pl.z) * viewH * 0.28;
+    const r = Math.min(130, pl.baseR / pl.z);
+    if (r < 4 || sx < -r * 2.2 || sx > viewW + r * 2.2) continue;
+
+    ctx.save();
+    ctx.translate(sx, sy);
+    ctx.globalAlpha = Math.min(1, Math.max(0.25, (4.6 - pl.z) * 0.5));
+    const th = pl.theme;
+
+    if (th.kind === 'ringed') {
+      ctx.strokeStyle = th.ring;
+      ctx.lineWidth = Math.max(2, r * 0.16);
+      ctx.beginPath();
+      ctx.ellipse(0, 0, r * 1.75, r * 0.42, -0.24, Math.PI, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    const pg = ctx.createRadialGradient(-r * 0.35, -r * 0.35, r * 0.1, 0, 0, r);
+    pg.addColorStop(0, th.c0);
+    pg.addColorStop(0.45, th.c1);
+    pg.addColorStop(0.82, th.c2);
+    pg.addColorStop(1, th.c3);
     ctx.fillStyle = pg;
     ctx.beginPath();
-    ctx.arc(0, 0, orbR, 0, Math.PI * 2);
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
     ctx.fill();
 
-    // Front ring half
-    ctx.strokeStyle = 'rgba(255, 232, 190, 0.85)';
-    ctx.lineWidth = 12;
-    ctx.beginPath();
-    ctx.ellipse(0, 0, orbR * 1.85, orbR * 0.38, -0.22, 0, Math.PI);
-    ctx.stroke();
-    ctx.restore();
-  } else {
-    // Radiant cosmic star with subtle atmosphere
-    const sg = ctx.createRadialGradient(orbX - orbR * 0.2, orbY - orbR * 0.2, orbR * 0.1, orbX, orbY, orbR);
-    if (sector.id === 'emerald_nebula') {
-      sg.addColorStop(0, '#E8FFF6');
-      sg.addColorStop(0.5, '#3BFFB8');
-      sg.addColorStop(1, '#086E78');
-    } else if (sector.id === 'aurora_core') {
-      sg.addColorStop(0, '#FFFFFF');
-      sg.addColorStop(0.45, '#86F4FF');
-      sg.addColorStop(1, '#A445FF');
-    } else {
-      sg.addColorStop(0, '#FFFAD0');
-      sg.addColorStop(0.5, '#FFBE42');
-      sg.addColorStop(1, '#E83288');
+    if (th.kind === 'moon') {
+      ctx.fillStyle = 'rgba(22, 36, 82, 0.36)';
+      ctx.beginPath(); ctx.arc(-r * 0.28, -r * 0.12, r * 0.2, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(r * 0.22, r * 0.22, r * 0.16, 0, Math.PI * 2); ctx.fill();
     }
-    ctx.fillStyle = sg;
-    ctx.beginPath();
-    ctx.arc(orbX, orbY, orbR, 0, Math.PI * 2);
-    ctx.fill();
-  }
 
-  // Horizon cosmic mist separating sky from deep-space abyss
-  const mist = ctx.createLinearGradient(0, horizonY - 24, 0, horizonY + 52);
-  mist.addColorStop(0, 'rgba(0,0,0,0)');
-  mist.addColorStop(0.45, sector.nebulaA);
-  mist.addColorStop(1, 'rgba(10, 4, 28, 0)');
-  ctx.fillStyle = mist;
-  ctx.fillRect(0, horizonY - 24, viewW, 76);
+    if (th.kind === 'ringed') {
+      ctx.strokeStyle = th.ring;
+      ctx.lineWidth = Math.max(2.2, r * 0.18);
+      ctx.beginPath();
+      ctx.ellipse(0, 0, r * 1.75, r * 0.42, -0.24, 0, Math.PI);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
 }
 
-function drawStarBridge(dist, sector, isFever, isSlingshot) {
+// --- NEON-GLASS STAR-HIGHWAY ---
+function drawStarHighway(dist, sector, isFever, isSlingshot) {
   const maxZ = 92;
   const steps = 30;
   const leftPts = [];
@@ -1124,264 +1529,336 @@ function drawStarBridge(dist, sector, isFever, isSlingshot) {
     rightPts.push(project(2.62, 0, z));
   }
 
-  // Sleek translucent glass-energy star-bridge deck
+  // Dark obsidian-glass perspective deck
   ctx.beginPath();
   ctx.moveTo(leftPts[0].x, leftPts[0].y);
   for (let i = 1; i <= steps; i++) ctx.lineTo(leftPts[i].x, leftPts[i].y);
   for (let i = steps; i >= 0; i--) ctx.lineTo(rightPts[i].x, rightPts[i].y);
   ctx.closePath();
   const deckGrad = ctx.createLinearGradient(0, leftPts[steps].y, 0, leftPts[0].y);
-  deckGrad.addColorStop(0, 'rgba(46, 24, 102, 0.72)');
-  deckGrad.addColorStop(0.5, 'rgba(20, 12, 58, 0.84)');
-  deckGrad.addColorStop(1, 'rgba(12, 7, 38, 0.92)');
+  deckGrad.addColorStop(0, 'rgba(34, 20, 82, 0.78)');
+  deckGrad.addColorStop(0.5, 'rgba(12, 8, 36, 0.90)');
+  deckGrad.addColorStop(1, 'rgba(6, 4, 20, 0.96)');
   ctx.fillStyle = deckGrad;
   ctx.fill();
 
-  // Luminous glass-energy cross ribs rushing toward camera
-  const tieSpacing = 3.4;
+  // Glass tile perspective cross-lines rushing toward camera
+  const tieSpacing = 3.2;
   const tieOffset = dist % tieSpacing;
   for (let z = maxZ; z >= 0.4; z -= tieSpacing) {
     const tz = z - tieOffset;
     if (tz < 0.2) continue;
     const pL = project(-0.58, 0, tz);
     const pR = project(2.58, 0, tz);
-    const alpha = Math.max(0.08, Math.min(0.6, 1 - tz / maxZ));
+    const alpha = Math.max(0.08, Math.min(0.55, 1 - tz / maxZ));
     ctx.strokeStyle = isSlingshot
       ? `rgba(59, 255, 156, ${alpha.toFixed(2)})`
       : isFever
       ? `rgba(255, 214, 90, ${alpha.toFixed(2)})`
       : sector.tieGlow;
-    ctx.lineWidth = Math.max(1, 2.8 * pL.scale);
+    ctx.lineWidth = Math.max(1, 2.4 * pL.scale);
     ctx.beginPath();
     ctx.moveTo(pL.x, pL.y);
     ctx.lineTo(pR.x, pR.y);
     ctx.stroke();
   }
 
-  // Pulsing star-bridge light pylons flanking the deck every 24m
-  const pylonSpacing = 24;
+  // Rhythmic passing side energy pylons & light arches rushing past camera!
+  const pylonSpacing = 22;
   const pylonOffset = dist % pylonSpacing;
-  for (let z = maxZ; z >= 2; z -= pylonSpacing) {
+  for (let z = maxZ; z >= 1.5; z -= pylonSpacing) {
     const pz = z - pylonOffset;
-    if (pz < 1.2 || pz > maxZ) continue;
-    for (const sideX of [-0.72, 2.72]) {
-      const b = project(sideX, -0.3, pz);
-      const t = project(sideX, 2.6, pz);
-      ctx.strokeStyle = sector.pylonGlow;
-      ctx.lineWidth = Math.max(1.5, 4.5 * b.scale);
-      ctx.beginPath();
-      ctx.moveTo(b.x, b.y);
-      ctx.lineTo(t.x, t.y);
-      ctx.stroke();
-      // Glowing pylon beacon orb
-      ctx.fillStyle = '#FFFFFF';
-      ctx.beginPath();
-      ctx.arc(t.x, t.y, Math.max(1.8, 5 * b.scale), 0, Math.PI * 2);
-      ctx.fill();
-    }
+    if (pz < 0.8 || pz > maxZ) continue;
+    const bL = project(-0.74, -0.25, pz);
+    const tL = project(-0.88, 2.8, pz);
+    const bR = project(2.74, -0.25, pz);
+    const tR = project(2.88, 2.8, pz);
+
+    ctx.strokeStyle = sector.pylonGlow;
+    ctx.lineWidth = Math.max(1.5, 4.8 * bL.scale);
+    ctx.beginPath();
+    ctx.moveTo(bL.x, bL.y); ctx.lineTo(tL.x, tL.y);
+    ctx.moveTo(bR.x, bR.y); ctx.lineTo(tR.x, tR.y);
+    ctx.stroke();
+
+    // Glowing beacon orb atop each pylon
+    ctx.fillStyle = '#FFFFFF';
+    ctx.beginPath();
+    ctx.arc(tL.x, tL.y, Math.max(1.6, 4.8 * bL.scale), 0, Math.PI * 2);
+    ctx.arc(tR.x, tR.y, Math.max(1.6, 4.8 * bR.scale), 0, Math.PI * 2);
+    ctx.fill();
   }
 
-  // Crisp lane dividers (at lane boundaries 0.5 and 1.5) for instant 3-lane readability
+  // Crisp luminous lane dividers (at 0.5 & 1.5)
   for (const divX of [0.5, 1.5]) {
     ctx.beginPath();
     for (let i = 0; i <= steps; i++) {
       const p = project(divX, 0.01, (i / steps) * maxZ);
       i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y);
     }
-    ctx.strokeStyle = 'rgba(210, 245, 255, 0.34)';
-    ctx.lineWidth = 2;
+    ctx.strokeStyle = 'rgba(180, 240, 255, 0.36)';
+    ctx.lineWidth = 2.2;
     ctx.stroke();
   }
 
-  // Subtle glowing center energy track conduits in each lane
-  for (let lane = 0; lane < 3; lane++) {
-    ctx.beginPath();
-    for (let i = 0; i <= steps; i++) {
-      const p = project(lane, 0.01, (i / steps) * maxZ);
-      i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y);
-    }
-    ctx.strokeStyle = isSlingshot ? 'rgba(59, 255, 156, 0.5)' : isFever ? 'rgba(255, 215, 80, 0.5)' : 'rgba(130, 236, 255, 0.22)';
-    ctx.lineWidth = 2.6;
-    ctx.stroke();
-  }
-
-  // Radiant outer energy star-rails
+  // Radiant outer neon-glass energy guardrails
   const railCol = isSlingshot ? '#3BFF9C' : isFever ? '#FFD13B' : sector.railGlow;
   for (const pts of [leftPts, rightPts]) {
     ctx.beginPath();
     pts.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
     ctx.strokeStyle = railCol;
-    ctx.lineWidth = 4.2;
+    ctx.lineWidth = 4.5;
     ctx.shadowColor = railCol;
-    ctx.shadowBlur = 14;
+    ctx.shadowBlur = 16;
     ctx.stroke();
     ctx.shadowBlur = 0;
   }
 }
 
-function drawPlanetObstacle(o) {
-  const centerZ = Math.max(0.4, o.z + o.len * 0.35);
-  const hover = Math.sin(animTime * 3.2 + o.id) * 0.12;
-  const p = project(o.lane, 1.15 + hover, centerZ);
-  const r = Math.max(8, 42 * p.scale);
+// --- 3D-SHADED SPACESHIP OBSTACLES (Vanguard Cruiser, Cargo Freighter, Delta Interceptor) ---
+function drawSpaceshipObstacle(o) {
+  const zFront = Math.max(0.2, o.z);
+  const zBack = o.z + o.len;
+  const fL = project(o.lane - 0.42, 0.12, zFront);
+  const fR = project(o.lane + 0.42, 0.12, zFront);
+  const bL = project(o.lane - 0.36, 0.18, zBack);
+  const bR = project(o.lane + 0.36, 0.18, zBack);
+  const fC = project(o.lane, 0.15, zFront);
+  const fTop = project(o.lane, 1.38, zFront);
+  const bTop = project(o.lane, 1.48, zBack);
 
-  // Soft shadow on energy deck below planet
-  ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
+  const w = Math.max(10, Math.abs(fR.x - fL.x));
+  const h = Math.max(10, fC.groundY - fTop.y);
+  const sc = fC.scale;
+
+  // Grounded neon underglow reflection + shadow on obsidian-glass deck
+  const underCol = o.variant === 'interceptor' ? 'rgba(255, 59, 122, 0.38)' : o.variant === 'freighter' ? 'rgba(255, 190, 60, 0.34)' : 'rgba(34, 242, 255, 0.36)';
+  ctx.fillStyle = underCol;
   ctx.beginPath();
-  ctx.ellipse(p.x, p.groundY, r * 0.95, r * 0.28, 0, 0, Math.PI * 2);
+  ctx.ellipse(fC.x, fC.groundY, w * 0.62, Math.max(4, 14 * sc), 0, 0, Math.PI * 2);
   ctx.fill();
 
-  ctx.save();
-  ctx.translate(p.x, p.y);
-
-  if (o.variant === 'ringed') {
-    // Back half of tilted luminous planetary ring
-    ctx.strokeStyle = 'rgba(123, 248, 255, 0.65)';
-    ctx.lineWidth = Math.max(2, r * 0.2);
+  if (o.variant === 'cruiser') {
+    // 1. VANGUARD SPACE CRUISER — obsidian-titanium hull, swept wings, cyan bridge canopy, twin plasma intakes
+    // Swept side wings with strobes
+    ctx.fillStyle = '#1E284C';
+    ctx.strokeStyle = '#5AE8FF';
+    ctx.lineWidth = Math.max(1, 2 * sc);
     ctx.beginPath();
-    ctx.ellipse(0, 0, r * 1.65, r * 0.42, -0.26, Math.PI, Math.PI * 2);
-    ctx.stroke();
-
-    // 3D shaded Ringed Planet sphere with rim glow
-    const g = ctx.createRadialGradient(-r * 0.35, -r * 0.35, r * 0.12, 0, 0, r);
-    g.addColorStop(0, '#FFF0B8');
-    g.addColorStop(0.42, '#FF7B47');
-    g.addColorStop(0.82, '#9E2478');
-    g.addColorStop(1, '#2D0A4E');
-    ctx.fillStyle = g;
-    ctx.shadowColor = '#FF6B4A';
-    ctx.shadowBlur = 14 * p.scale;
-    ctx.beginPath();
-    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.moveTo(fL.x - w * 0.16, fC.y - h * 0.25);
+    ctx.lineTo(fR.x + w * 0.16, fC.y - h * 0.25);
+    ctx.lineTo(bR.x + w * 0.08, bL.y - h * 0.45);
+    ctx.lineTo(bL.x - w * 0.08, bL.y - h * 0.45);
+    ctx.closePath();
     ctx.fill();
-    ctx.shadowBlur = 0;
-
-    // Atmospheric bands
-    ctx.save();
-    ctx.beginPath();
-    ctx.arc(0, 0, r, 0, Math.PI * 2);
-    ctx.clip();
-    ctx.fillStyle = 'rgba(255, 232, 168, 0.28)';
-    ctx.fillRect(-r, -r * 0.25, r * 2, r * 0.22);
-    ctx.fillStyle = 'rgba(72, 14, 96, 0.28)';
-    ctx.fillRect(-r, r * 0.18, r * 2, r * 0.24);
-    ctx.restore();
-
-    // Crisp rim highlight
-    ctx.strokeStyle = 'rgba(255, 238, 190, 0.85)';
-    ctx.lineWidth = Math.max(1, 2.2 * p.scale);
-    ctx.beginPath();
-    ctx.arc(0, 0, r, 0, Math.PI * 2);
     ctx.stroke();
 
-    // Front half of luminous planetary ring wrapping across sphere
+    // Red/orange wingtip strobe lights
+    ctx.fillStyle = '#FF5A2E';
+    ctx.beginPath();
+    ctx.arc(fL.x - w * 0.14, fC.y - h * 0.25, Math.max(2, 4.5 * sc), 0, Math.PI * 2);
+    ctx.arc(fR.x + w * 0.14, fC.y - h * 0.25, Math.max(2, 4.5 * sc), 0, Math.PI * 2);
+    ctx.fill();
+
+    // Upper tapered hull roof with metallic 3D specular ridge
+    const roofG = ctx.createLinearGradient(0, bTop.y, 0, fC.y);
+    roofG.addColorStop(0, '#5A78A8');
+    roofG.addColorStop(0.5, '#2A3966');
+    roofG.addColorStop(1, '#121834');
+    ctx.fillStyle = roofG;
+    ctx.beginPath();
+    ctx.moveTo(fL.x, fC.y - h * 0.45);
+    ctx.lineTo(fC.x, fTop.y);
+    ctx.lineTo(fR.x, fC.y - h * 0.45);
+    ctx.lineTo(bR.x, bTop.y + h * 0.15);
+    ctx.lineTo(bL.x, bTop.y + h * 0.15);
+    ctx.closePath();
+    ctx.fill();
+
+    // Front metallic fuselage face
+    const faceG = ctx.createLinearGradient(fL.x, fTop.y, fR.x, fC.y);
+    faceG.addColorStop(0, '#3C5082');
+    faceG.addColorStop(0.5, '#1D274C');
+    faceG.addColorStop(1, '#0F1530');
+    ctx.fillStyle = faceG;
+    ctx.beginPath();
+    ctx.moveTo(fL.x, fC.y);
+    ctx.lineTo(fL.x + w * 0.1, fTop.y + h * 0.25);
+    ctx.lineTo(fC.x, fTop.y);
+    ctx.lineTo(fR.x - w * 0.1, fTop.y + h * 0.25);
+    ctx.lineTo(fR.x, fC.y);
+    ctx.closePath();
+    ctx.fill();
     ctx.strokeStyle = '#7BF8FF';
-    ctx.lineWidth = Math.max(2.2, r * 0.22);
-    ctx.beginPath();
-    ctx.ellipse(0, 0, r * 1.65, r * 0.42, -0.26, 0, Math.PI);
+    ctx.lineWidth = Math.max(1.2, 2.2 * sc);
     ctx.stroke();
-  } else if (o.variant === 'moon') {
-    // Floating Cratered Moon
-    const g = ctx.createRadialGradient(-r * 0.35, -r * 0.35, r * 0.1, 0, 0, r);
-    g.addColorStop(0, '#FFFFFF');
-    g.addColorStop(0.45, '#B6DCFF');
-    g.addColorStop(0.85, '#4A6FA8');
-    g.addColorStop(1, '#1A2454');
-    ctx.fillStyle = g;
-    ctx.shadowColor = '#7BF8FF';
-    ctx.shadowBlur = 14 * p.scale;
+
+    // Glowing cyan bridge cockpit canopy
+    ctx.fillStyle = '#22F2FF';
+    ctx.shadowColor = '#22F2FF';
+    ctx.shadowBlur = 12 * sc;
     ctx.beginPath();
-    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.moveTo(fC.x - w * 0.26, fTop.y + h * 0.36);
+    ctx.lineTo(fC.x, fTop.y + h * 0.18);
+    ctx.lineTo(fC.x + w * 0.26, fTop.y + h * 0.36);
+    ctx.lineTo(fC.x + w * 0.18, fTop.y + h * 0.52);
+    ctx.lineTo(fC.x - w * 0.18, fTop.y + h * 0.52);
+    ctx.closePath();
     ctx.fill();
     ctx.shadowBlur = 0;
 
-    // Shaded craters
-    const craters = [[-0.3, -0.18, 0.22], [0.28, -0.1, 0.16], [0.05, 0.32, 0.20], [-0.36, 0.28, 0.12]];
-    for (const [cx, cy, cr] of craters) {
-      ctx.fillStyle = 'rgba(28, 42, 92, 0.42)';
-      ctx.beginPath();
-      ctx.arc(cx * r, cy * r, cr * r, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(230, 248, 255, 0.45)';
-      ctx.lineWidth = Math.max(0.8, 1.4 * p.scale);
-      ctx.stroke();
+    // Twin glowing front plasma intakes
+    ctx.fillStyle = '#FFE47A';
+    ctx.beginPath();
+    ctx.roundRect(fL.x + w * 0.12, fC.y - h * 0.26, w * 0.2, h * 0.14, 3 * sc);
+    ctx.roundRect(fR.x - w * 0.32, fC.y - h * 0.26, w * 0.2, h * 0.14, 3 * sc);
+    ctx.fill();
+  } else if (o.variant === 'freighter') {
+    // 2. HEAVY CARGO FREIGHTER — wide armored hull, segmented pods, caution strips, searchlights
+    // Top armored cargo deck
+    ctx.fillStyle = '#383254';
+    ctx.beginPath();
+    ctx.moveTo(fL.x, fTop.y + h * 0.08);
+    ctx.lineTo(fR.x, fTop.y + h * 0.08);
+    ctx.lineTo(bR.x, bTop.y);
+    ctx.lineTo(bL.x, bTop.y);
+    ctx.closePath();
+    ctx.fill();
+
+    // Front armored bulkhead
+    const fg = ctx.createLinearGradient(0, fTop.y, 0, fC.y);
+    fg.addColorStop(0, '#5A507A');
+    fg.addColorStop(0.55, '#2C2648');
+    fg.addColorStop(1, '#16122A');
+    ctx.fillStyle = fg;
+    ctx.beginPath();
+    ctx.roundRect(fL.x, fTop.y + h * 0.06, w, h * 0.94, 6 * sc);
+    ctx.fill();
+    ctx.strokeStyle = '#FFD13B';
+    ctx.lineWidth = Math.max(1.2, 2.4 * sc);
+    ctx.stroke();
+
+    // Amber caution hazard strip across front bumper
+    ctx.fillStyle = '#FFB703';
+    ctx.fillRect(fL.x + w * 0.06, fC.y - h * 0.2, w * 0.88, h * 0.12);
+    ctx.fillStyle = '#181028';
+    for (let i = 0; i < 4; i++) {
+      ctx.fillRect(fL.x + w * (0.14 + i * 0.2), fC.y - h * 0.2, w * 0.08, h * 0.12);
     }
 
-    ctx.strokeStyle = 'rgba(180, 245, 255, 0.85)';
-    ctx.lineWidth = Math.max(1, 2.2 * p.scale);
+    // Armored bridge viewport
+    ctx.fillStyle = '#FF9E2C';
+    ctx.fillRect(fL.x + w * 0.18, fTop.y + h * 0.22, w * 0.64, h * 0.18);
+
+    // Twin forward searchlight cones
+    ctx.fillStyle = '#FFFDF0';
+    ctx.shadowColor = '#FFE47A';
+    ctx.shadowBlur = 14 * sc;
     ctx.beginPath();
-    ctx.arc(0, 0, r, 0, Math.PI * 2);
-    ctx.stroke();
-  } else {
-    // Luminous Gas Giant (Emerald / Violet Swirl)
-    const g = ctx.createRadialGradient(-r * 0.35, -r * 0.35, r * 0.1, 0, 0, r);
-    g.addColorStop(0, '#C8FFF0');
-    g.addColorStop(0.42, '#22D8FF');
-    g.addColorStop(0.82, '#5E24B8');
-    g.addColorStop(1, '#1A0A4A');
-    ctx.fillStyle = g;
-    ctx.shadowColor = '#22F2FF';
-    ctx.shadowBlur = 16 * p.scale;
-    ctx.beginPath();
-    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.arc(fL.x + w * 0.22, fC.y - h * 0.36, Math.max(2.5, 6 * sc), 0, Math.PI * 2);
+    ctx.arc(fR.x - w * 0.22, fC.y - h * 0.36, Math.max(2.5, 6 * sc), 0, Math.PI * 2);
     ctx.fill();
     ctx.shadowBlur = 0;
-
-    // Glowing storm swirl
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.45)';
-    ctx.lineWidth = Math.max(1.2, 3 * p.scale);
+  } else {
+    // 3. DELTA INTERCEPTOR — razor-sharp crimson/violet wedge fighter, angled stabilizers, dual ion headlights
+    // Angled delta wings
+    const wg = ctx.createLinearGradient(fL.x, fTop.y, fR.x, fC.y);
+    wg.addColorStop(0, '#FF2E78');
+    wg.addColorStop(0.5, '#6A149E');
+    wg.addColorStop(1, '#FF2E78');
+    ctx.fillStyle = wg;
     ctx.beginPath();
-    ctx.ellipse(0, r * 0.08, r * 0.65, r * 0.18, -0.15, 0, Math.PI * 2);
+    ctx.moveTo(fC.x, fTop.y + h * 0.08);
+    ctx.lineTo(fR.x + w * 0.14, fC.y - h * 0.08);
+    ctx.lineTo(fC.x, fC.y + h * 0.04);
+    ctx.lineTo(fL.x - w * 0.14, fC.y - h * 0.08);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = '#FF94C8';
+    ctx.lineWidth = Math.max(1.2, 2.4 * sc);
     ctx.stroke();
 
-    ctx.strokeStyle = '#9EFFFF';
-    ctx.lineWidth = Math.max(1, 2.2 * p.scale);
+    // Central armored spine receding back
+    ctx.fillStyle = '#2B0A4E';
     ctx.beginPath();
-    ctx.arc(0, 0, r, 0, Math.PI * 2);
-    ctx.stroke();
+    ctx.moveTo(fC.x - w * 0.24, fC.y - h * 0.2);
+    ctx.lineTo(fC.x, fTop.y);
+    ctx.lineTo(fC.x + w * 0.24, fC.y - h * 0.2);
+    ctx.lineTo(bTop.x, bTop.y);
+    ctx.closePath();
+    ctx.fill();
+
+    // Razor cyan visor cockpit
+    ctx.fillStyle = '#7BF8FF';
+    ctx.beginPath();
+    ctx.moveTo(fC.x, fTop.y + h * 0.18);
+    ctx.lineTo(fC.x + w * 0.18, fTop.y + h * 0.5);
+    ctx.lineTo(fC.x, fTop.y + h * 0.62);
+    ctx.lineTo(fC.x - w * 0.18, fTop.y + h * 0.5);
+    ctx.closePath();
+    ctx.fill();
+
+    // Dual pulsing ion-core headlights
+    ctx.fillStyle = '#FFFFFF';
+    ctx.shadowColor = '#FF3B7A';
+    ctx.shadowBlur = 14 * sc;
+    ctx.beginPath();
+    ctx.arc(fC.x - w * 0.28, fC.y - h * 0.18, Math.max(2.5, 5.5 * sc), 0, Math.PI * 2);
+    ctx.arc(fC.x + w * 0.28, fC.y - h * 0.18, Math.max(2.5, 5.5 * sc), 0, Math.PI * 2);
+    ctx.fill();
+    ctx.shadowBlur = 0;
   }
-
-  ctx.restore();
 }
 
 function drawObstacle(o) {
   if (o.z > 90 || o.z + o.len < -2) return;
 
-  if (o.type === 'planet') {
-    drawPlanetObstacle(o);
+  if (o.type === 'ship') {
+    drawSpaceshipObstacle(o);
     return;
   }
 
   if (o.type === 'low') {
-    // Low Plasma Asteroid Hurdle (jump over!)
-    const pL = project(o.lane - 0.42, 0, o.z);
-    const pR = project(o.lane + 0.42, 0, o.z);
-    const tL = project(o.lane - 0.42, 0.90, o.z);
-    const tR = project(o.lane + 0.42, 0.90, o.z);
+    // Low Plasma Laser Barrier — twin metallic emitter pylons + pulsing amber/coral laser beams + upward ^ chevron
+    const pL = project(o.lane - 0.44, 0, o.z);
+    const pR = project(o.lane + 0.44, 0, o.z);
+    const tL = project(o.lane - 0.44, 0.92, o.z);
+    const tR = project(o.lane + 0.44, 0.92, o.z);
 
-    // Plasma containment energy barrier
-    const g = ctx.createLinearGradient(0, tL.y, 0, pL.y);
-    g.addColorStop(0, '#FFE47A');
-    g.addColorStop(0.5, '#FF6833');
-    g.addColorStop(1, '#8C1446');
-    ctx.fillStyle = g;
+    // Translucent plasma field
+    ctx.fillStyle = 'rgba(255, 98, 48, 0.28)';
     ctx.beginPath();
-    ctx.moveTo(tL.x, tL.y);
-    ctx.lineTo(tR.x, tR.y);
-    ctx.lineTo(pR.x, pR.y);
-    ctx.lineTo(pL.x, pL.y);
+    ctx.moveTo(tL.x, tL.y); ctx.lineTo(tR.x, tR.y); ctx.lineTo(pR.x, pR.y); ctx.lineTo(pL.x, pL.y);
     ctx.closePath();
     ctx.fill();
-    ctx.strokeStyle = '#FFF6C4';
-    ctx.lineWidth = Math.max(1.2, 2.4 * pL.scale);
+
+    // 3 pulsing horizontal laser beams
+    const pulse = 0.78 + 0.22 * Math.sin(animTime * 18 + o.id);
+    ctx.strokeStyle = `rgba(255, 198, 80, ${pulse.toFixed(2)})`;
+    ctx.shadowColor = '#FF6833';
+    ctx.shadowBlur = 12 * pL.scale;
+    ctx.lineWidth = Math.max(1.8, 4.2 * pL.scale);
+    for (const frac of [0.18, 0.5, 0.82]) {
+      const yL = lerp(pL.y, tL.y, frac);
+      const yR = lerp(pR.y, tR.y, frac);
+      ctx.beginPath(); ctx.moveTo(pL.x, yL); ctx.lineTo(pR.x, yR); ctx.stroke();
+    }
+    ctx.shadowBlur = 0;
+
+    // Metallic emitter pylons flanking the lane
+    ctx.strokeStyle = '#C8D8F8';
+    ctx.lineWidth = Math.max(2.5, 6 * pL.scale);
+    ctx.beginPath();
+    ctx.moveTo(pL.x, pL.y); ctx.lineTo(tL.x, tL.y);
+    ctx.moveTo(pR.x, pR.y); ctx.lineTo(tR.x, tR.y);
     ctx.stroke();
 
-    // Upward jump chevron crest
+    // Upward ^ holo-chevron
     const cx = (tL.x + tR.x) * 0.5;
     const cy = (tL.y + pL.y) * 0.5;
     const sz = Math.max(4, 11 * pL.scale);
     ctx.strokeStyle = '#FFFFFF';
-    ctx.lineWidth = Math.max(1.5, 2.6 * pL.scale);
+    ctx.lineWidth = Math.max(1.5, 2.8 * pL.scale);
     ctx.beginPath();
     ctx.moveTo(cx - sz, cy + sz * 0.35);
     ctx.lineTo(cx, cy - sz * 0.45);
@@ -1391,7 +1868,7 @@ function drawObstacle(o) {
   }
 
   if (o.type === 'high') {
-    // High Orbital Asteroid Gate (roll under!)
+    // High Orbital Laser Gate — tall cyber-gantry arch + armored upper beam + downward v chevron + clear space underneath
     const bL = project(o.lane - 0.44, 0, o.z);
     const bR = project(o.lane + 0.44, 0, o.z);
     const mL = project(o.lane - 0.44, 1.05, o.z);
@@ -1399,44 +1876,41 @@ function drawObstacle(o) {
     const tL = project(o.lane - 0.44, 2.15, o.z);
     const tR = project(o.lane + 0.44, 2.15, o.z);
 
-    // Glowing side energy pylons
-    ctx.strokeStyle = '#7B66FF';
-    ctx.lineWidth = Math.max(2, 5.2 * bL.scale);
+    // Tall cyber-gantry side pillars
+    ctx.strokeStyle = '#8A7CFF';
+    ctx.lineWidth = Math.max(2.2, 5.5 * bL.scale);
     ctx.beginPath();
-    ctx.moveTo(bL.x, bL.y);
-    ctx.lineTo(tL.x, tL.y);
-    ctx.moveTo(bR.x, bR.y);
-    ctx.lineTo(tR.x, tR.y);
+    ctx.moveTo(bL.x, bL.y); ctx.lineTo(tL.x, tL.y);
+    ctx.moveTo(bR.x, bR.y); ctx.lineTo(tR.x, tR.y);
     ctx.stroke();
 
-    // Overhead orbital plasma arch
+    // Upper armored cyber-gantry beam
     const sg = ctx.createLinearGradient(0, tL.y, 0, mL.y);
     sg.addColorStop(0, '#FF4FD8');
-    sg.addColorStop(0.6, '#6E1EDB');
-    sg.addColorStop(1, '#2D1078');
+    sg.addColorStop(0.55, '#6E1EDB');
+    sg.addColorStop(1, '#260C68');
     ctx.fillStyle = sg;
     ctx.beginPath();
-    ctx.moveTo(tL.x, tL.y);
-    ctx.lineTo(tR.x, tR.y);
-    ctx.lineTo(mR.x, mR.y);
-    ctx.lineTo(mL.x, mL.y);
+    ctx.moveTo(tL.x, tL.y); ctx.lineTo(tR.x, tR.y); ctx.lineTo(mR.x, mR.y); ctx.lineTo(mL.x, mL.y);
     ctx.closePath();
     ctx.fill();
 
-    // Clear luminous underside glow so players instantly read roll-under space
+    // Clear glowing cyan underside bar (instantly signals slide under!)
     ctx.strokeStyle = '#22F2FF';
-    ctx.lineWidth = Math.max(1.5, 3.2 * bL.scale);
+    ctx.shadowColor = '#22F2FF';
+    ctx.shadowBlur = 12 * bL.scale;
+    ctx.lineWidth = Math.max(1.8, 3.6 * bL.scale);
     ctx.beginPath();
-    ctx.moveTo(mL.x, mL.y);
-    ctx.lineTo(mR.x, mR.y);
+    ctx.moveTo(mL.x, mL.y); ctx.lineTo(mR.x, mR.y);
     ctx.stroke();
+    ctx.shadowBlur = 0;
 
-    // Downward roll chevron marker
+    // Downward v holo-chevron
     const cx = (mL.x + mR.x) * 0.5;
     const cy = (tL.y + mL.y) * 0.5;
     const sz = Math.max(4, 10 * bL.scale);
     ctx.strokeStyle = '#7BF8FF';
-    ctx.lineWidth = Math.max(1.5, 2.6 * bL.scale);
+    ctx.lineWidth = Math.max(1.5, 2.8 * bL.scale);
     ctx.beginPath();
     ctx.moveTo(cx - sz, cy - sz * 0.35);
     ctx.lineTo(cx, cy + sz * 0.45);
@@ -1452,7 +1926,6 @@ function drawSlingshotRing(ring) {
   const rx = Math.max(10, 38 * p.scale);
   const ry = rx * 0.88;
 
-  // Ground halo indicator directly underneath ring
   ctx.strokeStyle = 'rgba(59, 255, 156, 0.45)';
   ctx.lineWidth = Math.max(1, 2.2 * p.scale);
   ctx.beginPath();
@@ -1461,7 +1934,6 @@ function drawSlingshotRing(ring) {
 
   ctx.save();
   ctx.translate(p.x, p.y);
-  // Outer holographic plasma ring
   ctx.shadowColor = '#3BFF9C';
   ctx.shadowBlur = 18 * p.scale;
   ctx.strokeStyle = '#3BFF9C';
@@ -1470,7 +1942,6 @@ function drawSlingshotRing(ring) {
   ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
   ctx.stroke();
 
-  // Inner bright cyan energy ring
   ctx.shadowBlur = 0;
   ctx.strokeStyle = '#E6FFFF';
   ctx.lineWidth = Math.max(1.2, 2.8 * p.scale);
@@ -1478,7 +1949,6 @@ function drawSlingshotRing(ring) {
   ctx.ellipse(0, 0, rx * 0.8, ry * 0.8, 0, 0, Math.PI * 2);
   ctx.stroke();
 
-  // Subtle rotating orbiting spark dots
   for (let i = 0; i < 3; i++) {
     const a = animTime * 4 + (i * Math.PI * 2) / 3;
     ctx.fillStyle = '#FFE87A';
@@ -1515,17 +1985,12 @@ function drawStarCoin(c) {
   ctx.lineWidth = Math.max(1, 2 * p.scale);
   ctx.stroke();
 
-  // Radiant 4-point star glint core
   ctx.fillStyle = '#FFFFFF';
   ctx.beginPath();
-  ctx.moveTo(0, -r * 0.58);
-  ctx.lineTo(r * 0.18, -r * 0.18);
-  ctx.lineTo(r * 0.58, 0);
-  ctx.lineTo(r * 0.18, r * 0.18);
-  ctx.lineTo(0, r * 0.58);
-  ctx.lineTo(-r * 0.18, r * 0.18);
-  ctx.lineTo(-r * 0.58, 0);
-  ctx.lineTo(-r * 0.18, -r * 0.18);
+  ctx.moveTo(0, -r * 0.58); ctx.lineTo(r * 0.18, -r * 0.18);
+  ctx.lineTo(r * 0.58, 0); ctx.lineTo(r * 0.18, r * 0.18);
+  ctx.lineTo(0, r * 0.58); ctx.lineTo(-r * 0.18, r * 0.18);
+  ctx.lineTo(-r * 0.58, 0); ctx.lineTo(-r * 0.18, -r * 0.18);
   ctx.closePath();
   ctx.fill();
   ctx.restore();
@@ -1536,12 +2001,7 @@ function drawPickup(pk) {
   const bob = Math.sin(animTime * 5 + pk.id) * 0.14;
   const p = project(pk.lane, pk.y + bob, pk.z);
   const r = Math.max(6, 20 * p.scale);
-  const colors = {
-    magnet: '#FF4FD8',
-    shield: '#22F2FF',
-    jet: '#FF6B35',
-    multiplier: '#FFD13B',
-  };
+  const colors = { magnet: '#FF4FD8', shield: '#22F2FF', jet: '#FF6B35', multiplier: '#FFD13B' };
   const col = colors[pk.kind] || '#22F2FF';
 
   ctx.save();
@@ -1571,24 +2031,21 @@ function drawRunner() {
   const laneX = engine ? engine.laneX : 1 + Math.sin(animTime * 1.1) * 0.35;
   const jumpY = engine ? engine.jumpY : 0.12 + Math.abs(Math.sin(animTime * 3.4)) * 0.1;
   const isRolling = engine ? engine.rollTimer > 0 : false;
-  const isShield = engine ? engine.shieldTimer > 0 : false;
+  const isShield = engine ? engine.shieldTimer > 0 || engine.invincibleTimer > 0 : false;
   const isJet = engine ? engine.jetTimer > 0 : false;
   const isFever = engine ? engine.feverTimer > 0 : false;
   const isSlingshot = engine ? engine.slingshotTimer > 0 : false;
   const isDying = engine ? engine.phase === 'dying' : false;
   const deathProgress = isDying ? Math.min(1, engine.deathTimer / DEATH_TIMING.TOTAL_SEC) : 0;
 
-  // Runner dissolves cleanly into starlight motes during death shatter (zero glitchy sprite freeze)
   if (isDying && deathProgress > 0.42) return;
 
   const lean = engine ? (engine.lane - engine.laneX) * 0.36 + engine.edgeBounceDir * engine.edgeBounce * 0.6 : Math.cos(animTime * 1.1) * 0.12;
   const p = project(laneX, jumpY, 0.55);
-  const s = p.scale * 1.08 * (isDying ? 1 + deathProgress * 0.45 : 1);
+  const s = p.scale * 1.12 * (isDying ? 1 + deathProgress * 0.45 : 1);
 
   ctx.save();
-  if (isDying) {
-    ctx.globalAlpha = Math.max(0, 1 - deathProgress / 0.42);
-  }
+  if (isDying) ctx.globalAlpha = Math.max(0, 1 - deathProgress / 0.42);
 
   const shadowScale = Math.max(0.35, 1 - jumpY * 0.18);
   ctx.fillStyle = 'rgba(0,0,0,0.45)';
@@ -1599,124 +2056,23 @@ function drawRunner() {
   ctx.translate(p.x, p.y);
   ctx.rotate(lean);
 
-  // Hoverboard under feet
-  const boardY = -4 * s;
-  ctx.save();
-  ctx.shadowColor = isSlingshot ? '#3BFF9C' : isFever ? '#FF4FD8' : board.primary;
-  ctx.shadowBlur = isShield || isFever || isSlingshot ? 24 : 12;
-  ctx.fillStyle = board.primary;
-  ctx.beginPath();
-  ctx.roundRect(-24 * s, boardY, 48 * s, 11 * s, 6 * s);
-  ctx.fill();
-  ctx.strokeStyle = isSlingshot ? '#3BFF9C' : board.accent;
-  ctx.lineWidth = 2.4 * s;
-  ctx.stroke();
-  ctx.restore();
+  drawSpaceCharacter(ctx, runner, {
+    s,
+    t: animTime,
+    isRolling,
+    isJumping: jumpY > 0.25,
+    isJet,
+    isFever,
+    isSlingshot,
+    isShield,
+    board,
+    showBoard: true,
+  });
 
-  // Thruster flames during Jet, Slingshot, or Fever
-  if (isJet || isFever || isSlingshot) {
-    const flameLen = (24 + Math.sin(animTime * 42) * 8) * s;
-    for (const fx of [-13 * s, 13 * s]) {
-      const fg = ctx.createLinearGradient(fx, boardY + 8 * s, fx, boardY + 8 * s + flameLen);
-      fg.addColorStop(0, '#FFFFFF');
-      fg.addColorStop(0.45, isSlingshot ? '#3BFF9C' : '#FF6B35');
-      fg.addColorStop(1, 'rgba(34,242,255,0)');
-      ctx.fillStyle = fg;
-      ctx.beginPath();
-      ctx.moveTo(fx - 5 * s, boardY + 8 * s);
-      ctx.lineTo(fx + 5 * s, boardY + 8 * s);
-      ctx.lineTo(fx, boardY + 8 * s + flameLen);
-      ctx.closePath();
-      ctx.fill();
-    }
-  }
-
-  if (isRolling) {
-    ctx.fillStyle = runner.suit;
-    ctx.beginPath();
-    ctx.arc(0, -20 * s, 17 * s, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = runner.primary;
-    ctx.lineWidth = 3.5 * s;
-    ctx.stroke();
-  } else {
-    const stride = Math.sin(animTime * 15) * 6 * s;
-    ctx.strokeStyle = runner.suit;
-    ctx.lineWidth = 8 * s;
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.moveTo(-7 * s, -22 * s);
-    ctx.lineTo(-9 * s, -5 * s + stride * 0.35);
-    ctx.moveTo(7 * s, -22 * s);
-    ctx.lineTo(9 * s, -5 * s - stride * 0.35);
-    ctx.stroke();
-
-    ctx.fillStyle = runner.suit;
-    ctx.beginPath();
-    ctx.roundRect(-15 * s, -54 * s, 30 * s, 34 * s, 10 * s);
-    ctx.fill();
-    ctx.strokeStyle = runner.primary;
-    ctx.lineWidth = 2.6 * s;
-    ctx.stroke();
-
-    ctx.fillStyle = runner.secondary;
-    ctx.beginPath();
-    ctx.roundRect(-7 * s, -48 * s, 14 * s, 18 * s, 5 * s);
-    ctx.fill();
-
-    ctx.fillStyle = runner.primary;
-    ctx.beginPath();
-    ctx.arc(0, -68 * s, 13 * s, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = runner.visor;
-    ctx.beginPath();
-    ctx.roundRect(-9 * s, -72 * s, 18 * s, 7 * s, 3.5 * s);
-    ctx.fill();
-  }
-
-  // Energy Shield / Slingshot Aura Dome
-  if (isShield || isSlingshot || (engine && engine.invincibleTimer > 0)) {
-    const col = isSlingshot ? '#3BFF9C' : isFever ? '#FFD13B' : '#22F2FF';
-    ctx.strokeStyle = col;
-    ctx.lineWidth = 3 * s;
-    ctx.fillStyle = isSlingshot ? 'rgba(59, 255, 156, 0.16)' : 'rgba(34, 242, 255, 0.14)';
-    ctx.beginPath();
-    ctx.arc(0, -36 * s, 46 * s, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-  }
-
-  ctx.restore();
-}
-
-function drawSpeedLines(isFever, isSlingshot) {
-  if (save.reduceMotion) return;
-  const speedFactor = engine ? Math.max(0, (engine.speed - 20) / 26) : 0.2;
-  const alpha = isSlingshot ? 0.58 : isFever ? 0.52 : speedFactor * 0.30;
-  if (alpha <= 0.04) return;
-
-  const cx = viewW * 0.5;
-  const cy = viewH * 0.36;
-  ctx.save();
-  ctx.strokeStyle = isSlingshot
-    ? `rgba(110, 255, 210, ${alpha.toFixed(2)})`
-    : isFever
-    ? `rgba(255, 224, 102, ${alpha.toFixed(2)})`
-    : `rgba(140, 245, 255, ${alpha.toFixed(2)})`;
-  ctx.lineWidth = isSlingshot || isFever ? 2.6 : 1.5;
-  for (const sl of speedLines) {
-    const r0 = ((sl.dist + animTime * sl.speed * (isSlingshot || isFever ? 2.0 : 1)) % 1) * Math.max(viewW, viewH) * 0.72 + 70;
-    const r1 = r0 + sl.len * (isSlingshot || isFever ? 1.6 : 1);
-    ctx.beginPath();
-    ctx.moveTo(cx + Math.cos(sl.angle) * r0, cy + Math.sin(sl.angle) * r0);
-    ctx.lineTo(cx + Math.cos(sl.angle) * r1, cy + Math.sin(sl.angle) * r1);
-    ctx.stroke();
-  }
   ctx.restore();
 }
 
 function drawEffects(dt) {
-  // Shockwaves
   for (let i = shockwaves.length - 1; i >= 0; i--) {
     const sw = shockwaves[i];
     sw.life -= dt;
@@ -1733,7 +2089,6 @@ function drawEffects(dt) {
     ctx.restore();
   }
 
-  // Particles & energy shards
   for (let i = particles.length - 1; i >= 0; i--) {
     const pt = particles[i];
     pt.life -= dt;
@@ -1749,10 +2104,8 @@ function drawEffects(dt) {
       ctx.translate(pt.x, pt.y);
       ctx.rotate(pt.rot);
       ctx.beginPath();
-      ctx.moveTo(0, -pt.r * 1.4);
-      ctx.lineTo(pt.r * 0.8, 0);
-      ctx.lineTo(0, pt.r * 1.4);
-      ctx.lineTo(-pt.r * 0.8, 0);
+      ctx.moveTo(0, -pt.r * 1.4); ctx.lineTo(pt.r * 0.8, 0);
+      ctx.lineTo(0, pt.r * 1.4); ctx.lineTo(-pt.r * 0.8, 0);
       ctx.closePath();
       ctx.fill();
     } else {
@@ -1763,7 +2116,6 @@ function drawEffects(dt) {
     ctx.restore();
   }
 
-  // Popups
   for (let i = popups.length - 1; i >= 0; i--) {
     const pop = popups[i];
     pop.life -= dt;
@@ -1794,26 +2146,15 @@ function loop(now) {
     syncHudUI();
   }
 
-  if (toastTimer > 0) {
-    toastTimer -= dt;
-    if (toastTimer <= 0) globalToast.classList.add('hidden');
-  }
-  if (hudToastTimer > 0) {
-    hudToastTimer -= dt;
-    if (hudToastTimer <= 0) hudToast.classList.add('hidden');
-  }
-  if (sectorBannerTimer > 0) {
-    sectorBannerTimer -= dt;
-    if (sectorBannerTimer <= 0) sectorBanner.classList.add('hidden');
-  }
+  if (toastTimer > 0) { toastTimer -= dt; if (toastTimer <= 0) globalToast.classList.add('hidden'); }
+  if (hudToastTimer > 0) { hudToastTimer -= dt; if (hudToastTimer <= 0) hudToast.classList.add('hidden'); }
+  if (sectorBannerTimer > 0) { sectorBannerTimer -= dt; if (sectorBannerTimer <= 0) sectorBanner.classList.add('hidden'); }
   if (screenFlash > 0) screenFlash = Math.max(0, screenFlash - dt * 1.5);
 
   ctx.save();
   if (shakeTimer > 0) {
     shakeTimer -= dt;
-    const sx = (Math.random() - 0.5) * shakeMag * 2;
-    const sy = (Math.random() - 0.5) * shakeMag * 2;
-    ctx.translate(sx, sy);
+    ctx.translate((Math.random() - 0.5) * shakeMag * 2, (Math.random() - 0.5) * shakeMag * 2);
     if (shakeTimer <= 0) shakeMag = 0;
   }
 
@@ -1822,8 +2163,8 @@ function loop(now) {
   const isSlingshot = !!(engine && engine.slingshotTimer > 0);
   const dist = engine ? engine.distance : animTime * 16;
 
-  drawCosmicWorld(sector, isFever, isSlingshot);
-  drawStarBridge(dist, sector, isFever, isSlingshot);
+  updateAndDrawHyperspaceWorld(dt, sector, isFever, isSlingshot);
+  drawStarHighway(dist, sector, isFever, isSlingshot);
 
   if (engine) {
     const drawList = [];
@@ -1836,7 +2177,6 @@ function loop(now) {
   }
 
   drawRunner();
-  drawSpeedLines(isFever, isSlingshot);
   drawEffects(dt);
 
   if (screenFlash > 0) {
@@ -1845,6 +2185,7 @@ function loop(now) {
   }
 
   ctx.restore();
+  drawHangarHeroShowcase();
   requestAnimationFrame(loop);
 }
 
@@ -1873,29 +2214,31 @@ window.__RAIL_RUSH__ = {
     engine.laneX = 1;
     engine.jumpY = 0;
     engine.invincibleTimer = 2.0;
+    // Stage all 3 Spaceship classes + Low Plasma Laser Barrier + High Orbital Laser Gate + Orbital Slingshot Ring!
     engine.obstacles = [
-      { id: 901, type: 'planet', variant: 'ringed', lane: 0, z: 16, len: 7.2, nearMissed: false },
-      { id: 902, type: 'low', lane: 1, z: 26, len: 1.8, nearMissed: false },
-      { id: 903, type: 'planet', variant: 'moon', lane: 2, z: 34, len: 7.2, nearMissed: false },
-      { id: 904, type: 'high', lane: 0, z: 46, len: 2.2, nearMissed: false },
+      { id: 901, type: 'ship', variant: 'cruiser', lane: 0, z: 14, len: 7.2, nearMissed: false },
+      { id: 902, type: 'low', lane: 1, z: 25, len: 1.8, nearMissed: false },
+      { id: 903, type: 'ship', variant: 'interceptor', lane: 2, z: 28, len: 7.2, nearMissed: false },
+      { id: 904, type: 'high', lane: 0, z: 42, len: 2.2, nearMissed: false },
+      { id: 905, type: 'ship', variant: 'freighter', lane: 2, z: 54, len: 7.2, nearMissed: false },
     ];
     engine.rings = [
-      { id: 915, lane: 1, y: 1.65, z: 14, triggered: false },
+      { id: 915, lane: 1, y: 1.65, z: 13, triggered: false },
     ];
     engine.coins = [
-      { id: 910, lane: 1, x: 1, y: 0.55, z: 7, collected: false },
-      { id: 911, lane: 1, x: 1, y: 1.15, z: 10.5, collected: false },
-      { id: 912, lane: 1, x: 1, y: 1.65, z: 14, collected: false },
-      { id: 913, lane: 1, x: 1, y: 1.15, z: 17.5, collected: false },
+      { id: 910, lane: 1, x: 1, y: 0.55, z: 6.5, collected: false },
+      { id: 911, lane: 1, x: 1, y: 1.15, z: 9.8, collected: false },
+      { id: 912, lane: 1, x: 1, y: 1.65, z: 13, collected: false },
+      { id: 913, lane: 1, x: 1, y: 1.15, z: 16.5, collected: false },
     ];
     engine.pickups = [
-      { id: 920, kind: 'magnet', lane: 2, y: 0.9, z: 18, collected: false },
+      { id: 920, kind: 'magnet', lane: 2, y: 0.9, z: 16, collected: false },
     ];
     syncHudUI();
   },
   stageSector2SlingshotForQA: () => {
     if (!engine) return;
-    engine.sectorIndex = 1; // Emerald Nebula
+    engine.sectorIndex = 1;
     engine.prevSectorIndex = 1;
     engine.sectorNumber = 2;
     engine.sectorBlend = 1;
@@ -1906,8 +2249,8 @@ window.__RAIL_RUSH__ = {
     engine.comboTimer = 3.0;
     engine.shieldTimer = 8.0;
     engine.obstacles = [
-      { id: 930, type: 'planet', variant: 'gas', lane: 0, z: 20, len: 7.2, nearMissed: false },
-      { id: 931, type: 'planet', variant: 'ringed', lane: 2, z: 32, len: 7.2, nearMissed: false },
+      { id: 930, type: 'ship', variant: 'freighter', lane: 0, z: 18, len: 7.2, nearMissed: false },
+      { id: 931, type: 'ship', variant: 'interceptor', lane: 2, z: 30, len: 7.2, nearMissed: false },
     ];
     showSectorBanner(2, 'EMERALD NEBULA');
     syncHudUI();

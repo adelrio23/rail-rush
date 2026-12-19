@@ -1,11 +1,11 @@
 // Rail Rush: Sky Runner (Build 2) — Cosmic Star-Bridge Simulation, Physics, Slingshot Rings, Warp Sectors & Economy Engine
 
 export const RUNNERS = [
-  { id: 'volt', name: 'Volt', cost: 0, primary: '#22F2FF', secondary: '#FFD166', suit: '#19224A', visor: '#7BF8FF', tagline: 'Starter Sky Sprinter' },
-  { id: 'nova', name: 'Nova', cost: 350, primary: '#FF4FD8', secondary: '#FFF07C', suit: '#2A1449', visor: '#FF9BF0', tagline: 'Neon Nebula Ace' },
-  { id: 'ember', name: 'Ember', cost: 700, primary: '#FF6B35', secondary: '#FFE169', suit: '#3A1520', visor: '#FFB870', tagline: 'Solar Flare Striker' },
-  { id: 'drift', name: 'Drift', cost: 1200, primary: '#3BFF9C', secondary: '#22F2FF', suit: '#11333B', visor: '#9EFFD0', tagline: 'Emerald Aurora Runner' },
-  { id: 'zenith', name: 'Zenith', cost: 2000, primary: '#B388FF', secondary: '#FFE87A', suit: '#1E1448', visor: '#FFFFFF', tagline: 'Apex Star-Bridge Legend' },
+  { id: 'astronaut', name: 'Astronaut', rarity: 'STARTER', cost: 0, primary: '#F4F8FF', secondary: '#22F2FF', visor: '#102A5C', suit: '#E6EEFA', jet: '#22F2FF', tagline: 'Orbital EVA Explorer' },
+  { id: 'alien', name: 'Alien', rarity: 'RARE', cost: 350, primary: '#44FF9A', secondary: '#9B4DFF', visor: '#0A1828', suit: '#2B1458', jet: '#3BFF9C', tagline: 'Nebula Bio-Tech Scout' },
+  { id: 'droid', name: 'Cyber Droid', rarity: 'RARE', cost: 700, primary: '#B8D4F0', secondary: '#00E5FF', visor: '#FF3B7A', suit: '#24344D', jet: '#00E5FF', tagline: 'Chrome Optic Android' },
+  { id: 'captain', name: 'Star Captain', rarity: 'EPIC', cost: 1200, primary: '#FF4566', secondary: '#FFD13B', visor: '#7BF8FF', suit: '#251052', jet: '#FF5A2E', tagline: 'Fleet Ion Commander' },
+  { id: 'gold', name: 'Gold Suit', rarity: 'LEGENDARY', cost: 2000, primary: '#FFD644', secondary: '#FFF6C4', visor: '#1A1038', suit: '#E89B10', jet: '#FFE47A', tagline: 'Solar Prestige Legend' },
 ];
 
 export const HOVERBOARDS = [
@@ -148,8 +148,8 @@ export function createDefaultSave() {
     tutorialSeen: false,
     adsRemoved: false,
     ownedProducts: [],
-    unlockedRunners: ['volt'],
-    selectedRunner: 'volt',
+    unlockedRunners: ['astronaut'],
+    selectedRunner: 'astronaut',
     unlockedBoards: ['aero'],
     selectedBoard: 'aero',
     stock: {
@@ -225,7 +225,7 @@ export function createRng(seed = 1337) {
   };
 }
 
-const PLANET_VARIANTS = ['ringed', 'moon', 'gas'];
+export const SHIP_CLASSES = ['cruiser', 'freighter', 'interceptor'];
 
 export class RailRushEngine {
   constructor(save, options = {}) {
@@ -574,8 +574,8 @@ export class RailRushEngine {
     }
   }
 
-  _pickPlanetVariant() {
-    return PLANET_VARIANTS[Math.floor(this.rng() * PLANET_VARIANTS.length)];
+  _pickShipClass() {
+    return SHIP_CLASSES[Math.floor(this.rng() * SHIP_CLASSES.length)];
   }
 
   _spawnWave(zStart) {
@@ -589,8 +589,8 @@ export class RailRushEngine {
         if (l === openLane) continue;
         this.obstacles.push({
           id: this.entityId++,
-          type: 'planet',
-          variant: this._pickPlanetVariant(),
+          type: 'ship',
+          variant: this._pickShipClass(),
           lane: l,
           z: zStart,
           len: 7.2,
@@ -626,8 +626,8 @@ export class RailRushEngine {
       const sideLane = (openLane + 1) % 3;
       this.obstacles.push({
         id: this.entityId++,
-        type: 'planet',
-        variant: this._pickPlanetVariant(),
+        type: 'ship',
+        variant: this._pickShipClass(),
         lane: sideLane,
         z: zStart + 4,
         len: 7.2,
@@ -637,17 +637,17 @@ export class RailRushEngine {
     }
 
     // Cosmic Slalom: Planet + Plasma Hurdle + Orbital Gate across the 3 lanes
-    const types = ['planet', 'low', 'high'];
+    const types = ['ship', 'low', 'high'];
     const shift = Math.floor(this.rng() * 3);
     for (let l = 0; l < 3; l++) {
       const t = types[(l + shift) % 3];
       this.obstacles.push({
         id: this.entityId++,
         type: t,
-        variant: t === 'planet' ? this._pickPlanetVariant() : undefined,
+        variant: t === 'ship' ? this._pickShipClass() : undefined,
         lane: l,
-        z: zStart + (t === 'planet' ? 2 : 0),
-        len: t === 'planet' ? 7.2 : 2.0,
+        z: zStart + (t === 'ship' ? 2 : 0),
+        len: t === 'ship' ? 7.2 : 2.0,
         nearMissed: false,
       });
     }
@@ -916,7 +916,7 @@ export class RailRushEngine {
         // Slingshot Surge or Fever Overdrive smashes planets & asteroids for shatter points!
         if (this.slingshotTimer > 0 || this.feverTimer > 0) {
           o.smashed = true;
-          const pts = (this.slingshotTimer > 0 ? 75 : 50) * this.getScoreMultiplier();
+          const pts = (this.slingshotTimer > 0 ? 150 : 75) * this.getScoreMultiplier();
           this.score += pts;
           this.emit('smash', { lane: o.lane, type: o.type, pts, slingshot: this.slingshotTimer > 0 });
           continue;

@@ -30,7 +30,7 @@ function runSim(runs = 30, targetSec = 35) {
           const laneClearDist = (l) => {
             const obs = ahead.filter((o) => o.lane === l && o.z + o.len > -0.4);
             if (!obs.length) return 999;
-            if (obs.some((o) => o.type === 'planet' && o.z < 12)) return -100 + Math.min(...obs.map((o) => o.z));
+            if (obs.some((o) => o.type === 'ship' && o.z < 12)) return -100 + Math.min(...obs.map((o) => o.z));
             return 500 + Math.min(...obs.map((o) => o.z)); // low/high are jumpable/rollable!
           };
           const bestLane = [0, 1, 2].sort((a, b) => laneClearDist(b) - laneClearDist(a))[0];

@@ -31,14 +31,14 @@ test('Build 2 starting speed is ~32% slower than Build 1 and ramps smoothly acro
   }
 });
 
-test('Zero train obstacles exist; full-lane blockers are glowing planets/moons', () => {
+test('Zero train/planet lane blockers exist; full-lane blockers are 3D spaceships', () => {
   const save = createDefaultSave();
   save.tutorialSeen = true;
   const eng = new RailRushEngine(save, { seed: 77 });
   for (let i = 0; i < 60; i++) eng.step(0.1);
   assert.ok(eng.obstacles.length > 0);
   assert.equal(eng.obstacles.some((o) => o.type === 'train'), false);
-  assert.ok(eng.obstacles.some((o) => o.type === 'planet'));
+  assert.ok(eng.obstacles.some((o) => o.type === 'ship'));
 });
 
 test('First-run onboarding walks through 3 swipe cues and marks tutorialSeen', () => {
@@ -66,7 +66,7 @@ test('Signature Mechanic #1: Orbital Slingshot Ring triggers surge, bonus & shat
   save.tutorialSeen = true;
   const eng = new RailRushEngine(save, { seed: 9 });
   eng.obstacles = [
-    { id: 100, type: 'planet', variant: 'ringed', lane: 1, z: 3.5, len: 7.2, nearMissed: false },
+    { id: 100, type: 'ship', variant: 'cruiser', lane: 1, z: 3.5, len: 7.2, nearMissed: false },
   ];
   eng.rings = [
     { id: 101, lane: 1, y: 1.65, z: 0.7, triggered: false },
@@ -107,7 +107,7 @@ test('Clean 3-phase death animation: 120ms hitstop -> 0.5s pullback -> revive/ga
   save.tutorialSeen = true;
   save.coins = 100;
   const eng = new RailRushEngine(save, { seed: 3 });
-  eng.obstacles = [{ id: 1, type: 'planet', variant: 'moon', lane: 1, z: 0.6, len: 7.2, nearMissed: false }];
+  eng.obstacles = [{ id: 1, type: 'ship', variant: 'interceptor', lane: 1, z: 0.6, len: 7.2, nearMissed: false }];
   eng.step(0.05);
   assert.equal(eng.phase, 'dying');
   const impactEvs = eng.drainEvents();
@@ -140,9 +140,9 @@ test('Daily rewards & Garage unlocks work cleanly', () => {
   assert.equal(canClaimDaily(save), false);
 
   save.coins = 2000;
-  const r = purchaseRunner(save, 'nova');
+  const r = purchaseRunner(save, 'alien');
   assert.equal(r.ok, true);
-  assert.equal(save.selectedRunner, 'nova');
+  assert.equal(save.selectedRunner, 'alien');
   const b = purchaseBoard(save, 'neon');
   assert.equal(b.ok, true);
   assert.equal(save.selectedBoard, 'neon');

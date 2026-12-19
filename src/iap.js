@@ -8,7 +8,7 @@ export const IAP_CATALOG = [
   {
     id: 'com.riverdevelopment.railrush.starter_pack',
     key: 'starter_pack',
-    title: 'Sky Starter Pack',
+    title: 'Warp Starter Pack',
     description: 'Remove Ads + 500 Coins + Neon Hoverboard.',
     type: 'non_consumable',
     fallbackPrice: '$2.99',
@@ -38,7 +38,7 @@ export const IAP_CATALOG = [
   {
     id: 'com.riverdevelopment.railrush.coins_medium',
     key: 'coins_medium',
-    title: 'Sky Vault',
+    title: 'Star Vault',
     description: '1,800 Gold Coins to unlock runners fast.',
     type: 'consumable',
     fallbackPrice: '$2.99',
@@ -48,8 +48,8 @@ export const IAP_CATALOG = [
   {
     id: 'com.riverdevelopment.railrush.coins_large',
     key: 'coins_large',
-    title: 'Mega Rail Stash',
-    description: '5,000 Gold Coins for the full sky garage.',
+    title: 'Mega Star Stash',
+    description: '5,000 Gold Coins for the full star garage.',
     type: 'consumable',
     fallbackPrice: '$6.99',
     badge: null,

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>Rail Rush: Sky Runner</title>
+  <title>Space Runner</title>
   <link rel="icon" href="data:," />
   <link rel="stylesheet" href="style.css" />
 </head>
@@ -40,7 +40,7 @@
   </svg>
 
   <div id="app">
-    <canvas id="game-canvas" aria-label="Rail Rush Sky Runner"></canvas>
+    <canvas id="game-canvas" aria-label="Star Warp Sky Runner"></canvas>
 
     <!-- HOME SCREEN OVERLAY -->
     <div id="home-screen" class="screen active">
@@ -61,8 +61,8 @@
       </div>
 
       <div class="hero-brand">
-        <div class="brand-badge">SKY RUNNER</div>
-        <h1 class="brand-title">RAIL RUSH</h1>
+        <div class="brand-badge">WARP RUSH</div>
+        <h1 class="brand-title">SPACE RUNNER</h1>
         <div class="best-chip">
           <svg viewBox="0 0 24 24" class="ic-sm"><path d="M5 17L3 7l5 4 4-6 4 6 5-4-2 10H5z" fill="url(#rr-gold)"/></svg>
           <span>BEST</span>
@@ -79,7 +79,7 @@
         <div class="home-nav">
           <button id="btn-open-garage" class="nav-tile" type="button">
             <svg viewBox="0 0 28 28"><path d="M14 4l8 4v6c0 5-3.4 8.7-8 10-4.6-1.3-8-5-8-10V8l8-4z" fill="url(#rr-cyan)"/><circle cx="14" cy="13" r="3.2" fill="#0B0B24"/></svg>
-            <span>GARAGE</span>
+            <span>HANGAR</span>
           </button>
           <button id="btn-open-daily" class="nav-tile" type="button">
             <span id="daily-dot" class="notif-dot"></span>
@@ -229,7 +229,7 @@
     <div id="modal-shop" class="modal hidden" role="dialog" aria-modal="true">
       <div class="modal-card tall-card">
         <div class="modal-header">
-          <h2 class="modal-title">SKY SHOP</h2>
+          <h2 class="modal-title">STAR SHOP</h2>
           <div class="coin-pill compact">
             <svg class="ic-coin" viewBox="0 0 28 28"><circle cx="14" cy="14" r="12" fill="url(#rr-gold)" stroke="#FFF7C2" stroke-width="2"/></svg>
             <span id="shop-coin-val">150</span>
@@ -249,7 +249,7 @@
     <div id="modal-garage" class="modal hidden" role="dialog" aria-modal="true">
       <div class="modal-card tall-card">
         <div class="modal-header">
-          <h2 class="modal-title">SKY GARAGE</h2>
+          <h2 class="modal-title">STAR HANGAR</h2>
           <div class="coin-pill compact">
             <svg class="ic-coin" viewBox="0 0 28 28"><circle cx="14" cy="14" r="12" fill="url(#rr-gold)" stroke="#FFF7C2" stroke-width="2"/></svg>
             <span id="garage-coin-val">150</span>
@@ -259,10 +259,18 @@
           </button>
         </div>
         <div class="tab-bar">
-          <button id="tab-runners" class="tab-btn active" type="button">RUNNERS</button>
+          <button id="tab-runners" class="tab-btn active" type="button">CHARACTERS</button>
           <button id="tab-boards" class="tab-btn" type="button">HOVERBOARDS</button>
         </div>
-        <div id="garage-list" class="scroll-list"></div>
+        <div id="hangar-showcase" class="hangar-showcase">
+        <canvas id="hangar-hero-canvas" width="220" height="220"></canvas>
+        <div class="hangar-showcase-info">
+          <span id="hangar-rarity" class="rarity-pill starter">STARTER</span>
+          <h3 id="hangar-hero-name">Astronaut</h3>
+          <p id="hangar-hero-tagline">Orbital EVA Explorer</p>
+        </div>
+      </div>
+      <div id="garage-list" class="scroll-list"></div>
       </div>
     </div>
 
@@ -316,19 +324,19 @@
         <div class="help-cards">
           <div class="help-row">
             <div class="help-icon"><svg viewBox="0 0 28 28"><path d="M4 14h20M9 9l-5 5 5 5M19 9l5 5-5 5" fill="none" stroke="url(#rr-cyan)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
-            <div><strong>Swipe Left / Right</strong><p>Weave across the 3 cosmic star-rails to dodge planets &amp; moons.</p></div>
+            <div><strong>Swipe Left / Right</strong><p>Weave across the 3 neon-glass lanes to dodge oncoming spaceships.</p></div>
           </div>
           <div class="help-row">
             <div class="help-icon"><svg viewBox="0 0 28 28"><path d="M14 23V5M8 11l6-6 6 6" fill="none" stroke="url(#rr-gold)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
-            <div><strong>Swipe Up</strong><p>Vault plasma hurdles &amp; leap through Orbital Slingshot Rings!</p></div>
+            <div><strong>Swipe Up</strong><p>Vault plasma laser barriers &amp; leap through Orbital Slingshot Rings!</p></div>
           </div>
           <div class="help-row">
             <div class="help-icon"><svg viewBox="0 0 28 28"><path d="M14 5v18M8 17l6 6 6-6" fill="none" stroke="url(#rr-pink)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
-            <div><strong>Swipe Down</strong><p>Roll under orbital asteroid gates or fast-fall slam from mid-air.</p></div>
+            <div><strong>Swipe Down</strong><p>Slide under orbital laser gates or fast-fall slam from mid-air.</p></div>
           </div>
           <div class="help-row">
             <div class="help-icon"><svg viewBox="0 0 28 28"><path d="M15 3L6 16h7l-1 9 10-13h-7z" fill="url(#rr-sunset)"/></svg></div>
-            <div><strong>Slingshot &amp; Warp Sectors</strong><p>Smash planets with Slingshot Rings &amp; warp every 500m!</p></div>
+            <div><strong>Slingshot &amp; Warp Sectors</strong><p>Blast through spaceships with Slingshot Rings &amp; warp every 500m!</p></div>
           </div>
         </div>
         <button class="btn-primary" data-close="modal-help" type="button">GOT IT!</button>
