@@ -63,37 +63,74 @@ async function runBlind(label, width, height, dpr) {
   await page.evaluate(() => localStorage.clear());
   await page.reload({ waitUntil: 'networkidle' });
 
-  // 1. Cold start -> Play Now -> assert onboarding cue visible & inside viewport
+  const canvasBox = () => page.locator('#game-canvas').boundingBox();
+
+  // 1. Cold start -> Play Now -> §9: ONE tiny once-ever cue, floating absolute overlay
+  const homeCanvas = await canvasBox();
   await page.click('#btn-play');
   await page.waitForTimeout(220);
+  const cueVisible = await page.locator('#tutorial-banner').isVisible();
+  assert.equal(cueVisible, true, `${label}: one-time cue visible on very first play`);
+  const cueStyle = await page.locator('#tutorial-banner').evaluate((el) => {
+    const cs = getComputedStyle(el);
+    return { position: cs.position, pointerEvents: cs.pointerEvents };
+  });
+  assert.equal(cueStyle.position, 'absolute', `${label}: cue is position:absolute overlay`);
+  assert.equal(cueStyle.pointerEvents, 'none', `${label}: cue is pointer-events:none`);
   const cueBox = await page.locator('#tutorial-banner').boundingBox();
-  assert.ok(cueBox && cueBox.width > 100 && cueBox.y > 0 && cueBox.y + cueBox.height <= height, `${label}: tutorial banner inside viewport`);
-  const cue1 = await page.locator('#tutorial-cue').textContent();
-  assert.match(cue1, /Swipe Left or Right/i);
+  assert.ok(cueBox && cueBox.width > 60 && cueBox.y > 0 && cueBox.y + cueBox.height <= height, `${label}: cue inside viewport`);
+  const cue1 = (await page.locator('#tutorial-cue').textContent()).trim();
+  assert.ok(cue1.split(/\s+/).length <= 6, `${label}: cue is tiny (${cue1})`);
+  const withCue = await canvasBox();
+  assert.deepEqual(withCue, homeCanvas, `${label}: canvas unchanged when cue appears`);
+  const trayWithCue = await page.locator('.powerup-tray').boundingBox();
 
   const cx = width * 0.5;
   const cy = height * 0.52;
 
-  // 2. Real swipe Right -> completes step 0 -> advances to Jump
+  // 2. First real swipe -> cue dismissed immediately
   await swipe(page, cx, cy, cx + 110, cy);
-  const cue2 = await page.locator('#tutorial-cue').textContent();
-  assert.match(cue2, /Swipe Up to Jump/i);
+  await page.waitForTimeout(150);
+  assert.equal(await page.locator('#tutorial-banner').isHidden(), true, `${label}: cue vanishes on first swipe`);
+  const afterCue = await canvasBox();
+  assert.deepEqual(afterCue, withCue, `${label}: canvas unchanged when cue disappears`);
+  const trayAfterCue = await page.locator('.powerup-tray').boundingBox();
+  assert.deepEqual(trayAfterCue, trayWithCue, `${label}: power-up tray does not shift when cue hides`);
 
-  // 3. Invalid outer-edge swipe Right (already in lane 2) -> gives visible feedback without freezing
+  // 3. Further swipes never bring back sequential tips; invalid edge swipe = non-text feedback only
   await swipe(page, cx, cy, cx + 110, cy);
-  const toastVisible = await page.locator('#hud-toast').isVisible();
-  assert.equal(toastVisible, true, `${label}: invalid outer-rail swipe gives visible feedback`);
-
-  // 4. Real swipe Up -> advances to Roll
+  assert.equal(await page.locator('#tutorial-banner').isHidden(), true, `${label}: no second sequential tip`);
+  assert.equal(await page.locator('#hud-toast').isVisible(), false, `${label}: invalid swipe gives no text nag banner`);
   await swipe(page, cx, cy, cx, cy - 120);
-  const cue3 = await page.locator('#tutorial-cue').textContent();
-  assert.match(cue3, /Swipe Down to Roll/i);
-
-  // 5. Real swipe Down -> clears tutorial & persists tutorialSeen
   await swipe(page, cx, cy, cx, cy + 120);
-  await page.waitForTimeout(180);
-  const tutHidden = await page.locator('#tutorial-banner').isHidden();
-  assert.equal(tutHidden, true, `${label}: tutorial cleared after completing all 3 swipes`);
+  assert.equal(await page.locator('#tutorial-banner').isHidden(), true, `${label}: no later sequential tip`);
+
+  // 4. Pause -> Home -> Run 2 shows ZERO tip
+  await page.click('#btn-pause');
+  await page.click('#btn-pause-home');
+  await page.click('#btn-play');
+  await page.waitForTimeout(250);
+  assert.equal(await page.locator('#tutorial-banner').isHidden(), true, `${label}: Run 2 shows zero tip`);
+
+  // 5. Reload -> Run 3 still zero tip (persisted once-ever flag)
+  await page.reload({ waitUntil: 'networkidle' });
+  await page.click('#btn-play');
+  await page.waitForTimeout(250);
+  assert.equal(await page.locator('#tutorial-banner').isHidden(), true, `${label}: cue never reappears after reload`);
+  const cueFlags = await page.evaluate(() => { const sv = window.__RAIL_RUSH__.getSave(); return { t: sv.tutorialSeen, f: sv.firstCueSeen }; });
+  assert.equal(cueFlags.f, true, `${label}: firstCueSeen persisted`);
+
+  // ? How to Play opens/closes
+  await page.click('#btn-pause');
+  await page.click('#btn-pause-help');
+  await page.waitForTimeout(120);
+  assert.equal(await page.locator('#modal-help').isVisible(), true, `${label}: ? How to Play opens`);
+  await page.click('#modal-help [data-close="modal-help"]');
+  await page.waitForTimeout(120);
+  assert.equal(await page.locator('#modal-help').isVisible(), false, `${label}: ? How to Play closes`);
+  await page.click('#btn-pause-home');
+  await page.click('#btn-play');
+  await page.waitForTimeout(200);
 
   // 6. Activate Shield power-up from tray
   await page.click('#btn-pwr-shield');
@@ -112,7 +149,7 @@ async function runBlind(label, width, height, dpr) {
   await page.click('[data-buy="com.riverdevelopment.railrush.coins_small"]');
   await page.waitForTimeout(150);
   const coinsAfterBuy = Number(await page.locator('#shop-coin-val').textContent());
-  assert.ok(coinsAfterBuy >= 650, `${label}: coins credited after purchase (${coinsAfterBuy})`);
+  assert.ok(coinsAfterBuy >= 380, `${label}: coins credited after purchase (${coinsAfterBuy})`);
 
   // Reload and confirm tutorialSeen + coin balance persisted
   await page.reload({ waitUntil: 'networkidle' });

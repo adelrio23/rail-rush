@@ -13,6 +13,7 @@ import {
   SECTOR_DISTANCE,
   getBaseSpeedForDistance,
   ECONOMY,
+  DAILY_REWARDS,
 } from '../src/engine.js';
 
 test('Build 2 starting speed is ~32% slower than Build 1 and ramps smoothly across 0m -> 3000m+', () => {
@@ -41,24 +42,80 @@ test('Zero train/planet lane blockers exist; full-lane blockers are 3D spaceship
   assert.ok(eng.obstacles.some((o) => o.type === 'ship'));
 });
 
-test('First-run onboarding walks through 3 swipe cues and marks tutorialSeen', () => {
+test('§9 once-ever first-play cue: one tiny cue, dismissed on first swipe, never shown again', () => {
   const save = createDefaultSave();
   const eng = new RailRushEngine(save, { seed: 42 });
   assert.equal(eng.tutorialActive, true);
-  assert.equal(eng.getCurrentTutorialStep().dir, 'horizontal');
+  assert.equal(eng.getCurrentTutorialStep().cue, 'Swipe to steer, jump & roll');
+  assert.equal(save.firstCueSeen, true, 'cue flagged as shown immediately');
 
-  assert.equal(eng.swipeRight(), true);
-  assert.equal(eng.tutorialStep, 1);
-  assert.equal(eng.getCurrentTutorialStep().dir, 'up');
+  // Abandoned first run (no swipe) -> next run shows NO cue
+  const engAbandoned = new RailRushEngine(save, { seed: 43 });
+  assert.equal(engAbandoned.tutorialActive, false);
+  assert.equal(engAbandoned.getCurrentTutorialStep(), null);
 
-  assert.equal(eng.swipeUp(), true);
-  assert.equal(eng.tutorialStep, 2);
-  assert.equal(eng.getCurrentTutorialStep().dir, 'down');
+  // First swipe of any kind dismisses the cue
+  const save2 = createDefaultSave();
+  const eng2 = new RailRushEngine(save2, { seed: 44 });
+  assert.equal(eng2.swipeRight(), true);
+  assert.equal(eng2.tutorialActive, false);
+  assert.equal(eng2.getCurrentTutorialStep(), null);
+  assert.equal(save2.tutorialSeen, true);
+  assert.ok(eng2.rings.length > 0, 'Orbital Slingshot Ring available after first swipe');
+  const eng3 = new RailRushEngine(save2, { seed: 45 });
+  assert.equal(eng3.tutorialActive, false, 'Run 2+ shows zero tip');
+});
 
-  assert.equal(eng.swipeDown(), true);
-  assert.equal(eng.tutorialActive, false);
-  assert.equal(save.tutorialSeen, true);
-  assert.ok(eng.rings.length > 0, 'Orbital Slingshot Ring spawns right after tutorial');
+test('§14 economy: starting 30 coins + 1 shield, 4 pickups = 1 wallet coin, capped run payout', () => {
+  const save = createDefaultSave();
+  assert.equal(save.coins, 30);
+  assert.deepEqual(save.stock, { shield: 1, magnet: 0, jet: 0 });
+  assert.ok(save.coins < ECONOMY.REVIVE_COST, 'new player cannot afford a revive');
+  assert.equal(ECONOMY.REVIVE_COST, 120);
+  assert.equal(ECONOMY.SHIELD_COST, 60);
+  assert.equal(ECONOMY.MAGNET_COST, 75);
+  assert.equal(ECONOMY.JET_COST, 100);
+  assert.deepEqual(DAILY_REWARDS.map((d) => d.coins), [15, 20, 25, 30, 40, 50, 60]);
+
+  save.tutorialSeen = true;
+  const eng = new RailRushEngine(save, { seed: 5 });
+  eng.obstacles = [];
+  eng.rings = [];
+  eng.coins = [];
+  for (let i = 0; i < 9; i++) {
+    eng.coins.push({ id: 500 + i, lane: 1, x: 1, y: 0.55, z: 0.2, collected: false });
+    eng.step(0.001);
+  }
+  assert.equal(eng.coinPickups, 9);
+  assert.equal(eng.runCoins, 2, '9 pickups -> 2 wallet coins');
+
+  // Run payout capped at 38
+  eng.runCoins = 500;
+  eng.distance = 2500;
+  eng.declineRevive.call(eng);
+  eng.phase = 'revive';
+  eng.declineRevive();
+  assert.equal(eng.phase, 'gameover');
+  assert.ok(eng.runWalletPayout <= 38 && eng.runWalletPayout >= 35, 'cap 35-40');
+  assert.equal(save.coins, 30 + eng.runWalletPayout);
+
+  // Rewarded free power-up grants without spending coins
+  eng.phase = 'running';
+  const before = save.coins;
+  assert.equal(eng.grantRewardedPowerup('magnet').ok, true);
+  assert.ok(eng.magnetTimer > 0);
+  assert.equal(save.coins, before);
+});
+
+test('§14 IAP packs: 350 / 1,300 / 3,800 coins, Starter Pack 500 + Remove Ads', async () => {
+  const src = await import('node:fs').then((fs) => fs.readFileSync(new URL('../src/iap.js', import.meta.url), 'utf8'));
+  assert.match(src, /coins_small[\s\S]*?grant: \{ coins: 350 \}/);
+  assert.match(src, /coins_medium[\s\S]*?grant: \{ coins: 1300 \}/);
+  assert.match(src, /coins_large[\s\S]*?grant: \{ coins: 3800 \}/);
+  assert.match(src, /starter_pack[\s\S]*?grant: \{ removeAds: true, coins: 500, boardId: 'neon' \}/);
+  for (const id of ['starter_pack', 'remove_ads', 'coins_small', 'coins_medium', 'coins_large']) {
+    assert.ok(src.includes('com.riverdevelopment.railrush.' + id), id);
+  }
 });
 
 test('Signature Mechanic #1: Orbital Slingshot Ring triggers surge, bonus & shatters planets', () => {
@@ -105,7 +162,7 @@ test('Signature Mechanic #2: Cosmic Warp Sectors transition cleanly every 500m',
 test('Clean 3-phase death animation: 120ms hitstop -> 0.5s pullback -> revive/gameover', () => {
   const save = createDefaultSave();
   save.tutorialSeen = true;
-  save.coins = 100;
+  save.coins = 200;
   const eng = new RailRushEngine(save, { seed: 3 });
   eng.obstacles = [{ id: 1, type: 'ship', variant: 'interceptor', lane: 1, z: 0.6, len: 7.2, nearMissed: false }];
   eng.step(0.05);
@@ -128,7 +185,7 @@ test('Clean 3-phase death animation: 120ms hitstop -> 0.5s pullback -> revive/ga
   assert.equal(res.ok, true);
   assert.equal(eng.phase, 'running');
   assert.equal(eng.cameraPullback, 0);
-  assert.equal(save.coins, 100 - ECONOMY.REVIVE_COST);
+  assert.equal(save.coins, 200 - ECONOMY.REVIVE_COST);
 });
 
 test('Daily rewards & Garage unlocks work cleanly', () => {
@@ -136,7 +193,7 @@ test('Daily rewards & Garage unlocks work cleanly', () => {
   assert.equal(canClaimDaily(save), true);
   const d1 = claimDailyReward(save);
   assert.equal(d1.day, 1);
-  assert.equal(save.coins, 225);
+  assert.equal(save.coins, 45);
   assert.equal(canClaimDaily(save), false);
 
   save.coins = 2000;

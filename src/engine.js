@@ -4,25 +4,25 @@ export const RUNNERS = [
   { id: 'astronaut', name: 'Astronaut', rarity: 'STARTER', cost: 0, primary: '#F4F8FF', secondary: '#22F2FF', visor: '#102A5C', suit: '#E6EEFA', jet: '#22F2FF', tagline: 'Orbital EVA Explorer' },
   { id: 'alien', name: 'Alien', rarity: 'RARE', cost: 350, primary: '#44FF9A', secondary: '#9B4DFF', visor: '#0A1828', suit: '#2B1458', jet: '#3BFF9C', tagline: 'Nebula Bio-Tech Scout' },
   { id: 'droid', name: 'Cyber Droid', rarity: 'RARE', cost: 700, primary: '#B8D4F0', secondary: '#00E5FF', visor: '#FF3B7A', suit: '#24344D', jet: '#00E5FF', tagline: 'Chrome Optic Android' },
-  { id: 'captain', name: 'Star Captain', rarity: 'EPIC', cost: 1200, primary: '#FF4566', secondary: '#FFD13B', visor: '#7BF8FF', suit: '#251052', jet: '#FF5A2E', tagline: 'Fleet Ion Commander' },
-  { id: 'gold', name: 'Gold Suit', rarity: 'LEGENDARY', cost: 2000, primary: '#FFD644', secondary: '#FFF6C4', visor: '#1A1038', suit: '#E89B10', jet: '#FFE47A', tagline: 'Solar Prestige Legend' },
+  { id: 'captain', name: 'Star Captain', rarity: 'EPIC', cost: 1250, primary: '#FF4566', secondary: '#FFD13B', visor: '#7BF8FF', suit: '#251052', jet: '#FF5A2E', tagline: 'Fleet Ion Commander' },
+  { id: 'gold', name: 'Gold Suit', rarity: 'LEGENDARY', cost: 2500, primary: '#FFD644', secondary: '#FFF6C4', visor: '#1A1038', suit: '#E89B10', jet: '#FFE47A', tagline: 'Solar Prestige Legend' },
 ];
 
 export const HOVERBOARDS = [
   { id: 'aero', name: 'Aero Gold', cost: 0, primary: '#FFB703', accent: '#22F2FF', glow: 'rgba(255,183,3,0.75)' },
-  { id: 'neon', name: 'Neon Prism', cost: 450, primary: '#FF4FD8', accent: '#22F2FF', glow: 'rgba(255,79,216,0.85)' },
-  { id: 'magma', name: 'Magma Core', cost: 900, primary: '#FF5A2E', accent: '#FFE169', glow: 'rgba(255,90,46,0.85)' },
-  { id: 'ghost', name: 'Phantom X', cost: 1600, primary: '#9D7BFF', accent: '#7BF8FF', glow: 'rgba(157,123,255,0.85)' },
+  { id: 'neon', name: 'Neon Prism', cost: 600, primary: '#FF4FD8', accent: '#22F2FF', glow: 'rgba(255,79,216,0.85)' },
+  { id: 'magma', name: 'Magma Core', cost: 1250, primary: '#FF5A2E', accent: '#FFE169', glow: 'rgba(255,90,46,0.85)' },
+  { id: 'ghost', name: 'Phantom X', cost: 2500, primary: '#9D7BFF', accent: '#7BF8FF', glow: 'rgba(157,123,255,0.85)' },
 ];
 
 export const DAILY_REWARDS = [
-  { day: 1, coins: 75, shields: 0, label: '75 Coins' },
-  { day: 2, coins: 120, shields: 0, label: '120 Coins' },
-  { day: 3, coins: 150, shields: 1, label: '150 Coins + Shield' },
-  { day: 4, coins: 200, shields: 0, label: '200 Coins' },
-  { day: 5, coins: 250, shields: 2, label: '250 Coins + 2 Shields' },
-  { day: 6, coins: 350, shields: 0, label: '350 Coins' },
-  { day: 7, coins: 600, shields: 3, label: '600 Coins + 3 Shields' },
+  { day: 1, coins: 15, shields: 0, label: '15 Coins' },
+  { day: 2, coins: 20, shields: 0, label: '20 Coins' },
+  { day: 3, coins: 25, shields: 0, label: '25 Coins' },
+  { day: 4, coins: 30, shields: 0, label: '30 Coins' },
+  { day: 5, coins: 40, shields: 0, label: '40 Coins' },
+  { day: 6, coins: 50, shields: 0, label: '50 Coins' },
+  { day: 7, coins: 60, shields: 0, label: '60 Coins' },
 ];
 
 // 4 distinct Cosmic Warp Sectors (transitions smoothly every 500m)
@@ -122,21 +122,23 @@ export function getSectorIndexForDistance(distance) {
 }
 
 export const ECONOMY = {
-  STARTER_COINS: 150,
-  STARTER_SHIELDS: 2,
-  STARTER_MAGNETS: 1,
-  STARTER_JETS: 1,
-  REVIVE_COST: 80,
+  STARTER_COINS: 30,
+  STARTER_SHIELDS: 1,
+  STARTER_MAGNETS: 0,
+  STARTER_JETS: 0,
+  REVIVE_COST: 120,
   SHIELD_COST: 60,
-  MAGNET_COST: 70,
+  MAGNET_COST: 75,
   JET_COST: 100,
+  PICKUPS_PER_WALLET_COIN: 4,
+  DIST_BONUS_MAX: 5,
+  RUN_WALLET_CAP: 38,
   MAX_REVIVES_PER_RUN: 1,
 };
 
+// §9: ONE tiny once-ever first-play cue (never sequential tips).
 export const TUTORIAL_STEPS = [
-  { id: 'switch', cue: 'Swipe Left or Right to Switch', dir: 'horizontal' },
-  { id: 'jump', cue: 'Swipe Up to Jump', dir: 'up' },
-  { id: 'roll', cue: 'Swipe Down to Roll', dir: 'down' },
+  { id: 'first', cue: 'Swipe to steer, jump & roll', dir: 'horizontal' },
 ];
 
 export function createDefaultSave() {
@@ -146,6 +148,7 @@ export function createDefaultSave() {
     bestDistance: 0,
     totalRuns: 0,
     tutorialSeen: false,
+    firstCueSeen: false,
     adsRemoved: false,
     ownedProducts: [],
     unlockedRunners: ['astronaut'],
@@ -251,6 +254,8 @@ export class RailRushEngine {
     this.distance = 0;
     this.score = 0;
     this.runCoins = 0;
+    this.coinPickups = 0;
+    this.runWalletPayout = 0;
     this.combo = 0;
     this.comboTimer = 0;
     this.maxCombo = 0;
@@ -271,7 +276,8 @@ export class RailRushEngine {
     this.cameraPullback = 0;
 
     // Speed & difficulty curve (Build 2: ~32% slower start, smooth readable ramp)
-    this.tutorialActive = !this.save.tutorialSeen;
+    this.tutorialActive = !this.save.tutorialSeen && !this.save.firstCueSeen;
+    if (this.tutorialActive) this.save.firstCueSeen = true; // shown once ever, even if the run is abandoned
     this.tutorialStep = 0;
     this.tutorialStepTime = 0;
     this.baseSpeed = this.tutorialActive ? SPEED_CURVE.TUTORIAL : SPEED_CURVE.START;
@@ -309,9 +315,7 @@ export class RailRushEngine {
     this.trackCurveTarget = 0;
     this.curveTimer = 4.5;
 
-    if (this.tutorialActive) {
-      this._spawnTutorialStage(0);
-    } else {
+    {
       // Welcoming opening Star-Coin line + signature Orbital Slingshot Ring visible within first 5 seconds!
       this._spawnCoinArc(1, 22, 4, 3.0);
       this.rings.push({ id: this.entityId++, lane: 1, y: 1.65, z: 36, triggered: false });
@@ -416,6 +420,14 @@ export class RailRushEngine {
     return { ok: true, kind };
   }
 
+  // §14: Watch 1 Rewarded Ad -> 1 free power-up use when short on coins.
+  grantRewardedPowerup(kind) {
+    if (this.phase !== 'running') return { ok: false, reason: 'not_running' };
+    if (!['shield', 'magnet', 'jet'].includes(kind)) return { ok: false, reason: 'invalid' };
+    this._applyPowerupEffect(kind);
+    return { ok: true, kind, rewarded: true };
+  }
+
   _applyPowerupEffect(kind) {
     if (kind === 'shield') {
       this.shieldTimer = Math.max(this.shieldTimer, 12);
@@ -463,17 +475,18 @@ export class RailRushEngine {
   doubleRunCoins() {
     if (this.phase !== 'gameover' || this.doubledCoins) return 0;
     this.doubledCoins = true;
-    const bonus = Math.max(25, this.runCoins);
+    const bonus = this.runWalletPayout;
     this.save.coins += bonus;
-    this.runCoins += bonus;
+    this.runWalletPayout += bonus;
     this.emit('coins_doubled', { bonus });
     return bonus;
   }
 
   _finalizeGameOver() {
     this.phase = 'gameover';
-    const distBonus = this.distance >= 200 ? 25 : (this.distance >= 80 ? 10 : 0);
-    const totalEarned = this.runCoins + distBonus;
+    const distBonus = Math.min(ECONOMY.DIST_BONUS_MAX, this.distance >= 200 ? 5 : (this.distance >= 80 ? 2 : 0));
+    const totalEarned = Math.min(ECONOMY.RUN_WALLET_CAP, this.runCoins + distBonus);
+    this.runWalletPayout = totalEarned;
     this.save.coins += totalEarned;
     this.save.totalRuns += 1;
     const finalScore = Math.floor(this.score);
@@ -494,22 +507,17 @@ export class RailRushEngine {
 
   _onTutorialAction(actionId) {
     if (!this.tutorialActive) return;
-    const cur = TUTORIAL_STEPS[this.tutorialStep];
-    if (!cur || cur.id !== actionId) return;
-    this.tutorialStep += 1;
-    this.tutorialStepTime = 0;
-    this.emit('tutorial_step', { completed: actionId, nextStep: this.tutorialStep });
-    if (this.tutorialStep >= TUTORIAL_STEPS.length) {
-      this.tutorialActive = false;
-      this.save.tutorialSeen = true;
+    this.tutorialStep = 1;
+    this.tutorialActive = false;
+    this.save.tutorialSeen = true;
+    this.save.firstCueSeen = true;
+    this.emit('tutorial_step', { completed: actionId, nextStep: 1 });
+    {
       this.invincibleTimer = Math.max(this.invincibleTimer, 2.2);
       this.obstacles = this.obstacles.filter((o) => o.z > 42);
       // Spawn an immediate Orbital Slingshot Ring right after onboarding so players experience the twist!
       this.rings.push({ id: this.entityId++, lane: this.lane, y: 1.65, z: 34, triggered: false });
-      this.emit('tutorial_complete', {});
       this.nextSpawnZ = Math.max(this.nextSpawnZ, 52);
-    } else {
-      this._spawnTutorialStage(this.tutorialStep);
     }
   }
 
@@ -597,7 +605,7 @@ export class RailRushEngine {
           nearMissed: false,
         });
       }
-      this._spawnCoinLine(openLane, zStart - 3, 4, 3.2, 0.55);
+      this._spawnCoinLine(openLane, zStart - 3, 2, 3.2, 0.55);
       // Optional Orbital Slingshot Ring ahead of the open lane!
       if (this.rng() < 0.45) {
         this.rings.push({ id: this.entityId++, lane: openLane, y: 1.65, z: zStart + 11, triggered: false });
@@ -612,7 +620,7 @@ export class RailRushEngine {
         if (l === openLane && this.rng() < 0.45) continue;
         this.obstacles.push({ id: this.entityId++, type: 'low', lane: l, z: zStart, len: 1.8, nearMissed: false });
       }
-      this._spawnCoinArc(arcLane, zStart - 5, 4, 2.6);
+      this._spawnCoinArc(arcLane, zStart - 5, 2, 2.6);
       if (this.rng() < 0.55) {
         this.rings.push({ id: this.entityId++, lane: arcLane, y: 1.75, z: zStart + 0.5, triggered: false });
       }
@@ -622,7 +630,7 @@ export class RailRushEngine {
     if (r < 0.80) {
       // High Orbital Asteroid Gate (roll under) + staggered Ringed Planet
       this.obstacles.push({ id: this.entityId++, type: 'high', lane: openLane, z: zStart, len: 2.2, nearMissed: false });
-      this._spawnCoinLine(openLane, zStart - 4, 4, 2.8, 0.38);
+      this._spawnCoinLine(openLane, zStart - 4, 2, 2.8, 0.38);
       const sideLane = (openLane + 1) % 3;
       this.obstacles.push({
         id: this.entityId++,
@@ -652,7 +660,7 @@ export class RailRushEngine {
       });
     }
     const coinLane = (1 + shift) % 3;
-    this._spawnCoinArc(coinLane, zStart - 5, 4, 2.5);
+    this._spawnCoinArc(coinLane, zStart - 5, 2, 2.5);
 
     if (this.rng() < 0.42) {
       const kinds = ['magnet', 'shield', 'jet', 'multiplier'];
@@ -774,10 +782,6 @@ export class RailRushEngine {
     if (this.tutorialActive) {
       this.speed = SPEED_CURVE.TUTORIAL;
       this.tutorialStepTime += dt;
-      if (this.tutorialStepTime > 4.6 && this.obstacles.length === 0 && this.tutorialStep > 0) {
-        this.tutorialStepTime = 0;
-        this._spawnTutorialStage(this.tutorialStep);
-      }
     } else {
       const targetSpeed = getBaseSpeedForDistance(this.distance);
       const boost = this.jetTimer > 0 ? 12 : (this.slingshotTimer > 0 ? 11 : (this.feverTimer > 0 ? 6 : 0));
@@ -863,7 +867,8 @@ export class RailRushEngine {
       if (c.z > -1.3 && c.z < 1.8 && dx < 0.6 && dy < 1.08) {
         c.collected = true;
         const mult = this.multiplierTimer > 0 ? 2 : 1;
-        this.runCoins += mult;
+        this.coinPickups += mult;
+        this.runCoins = Math.floor(this.coinPickups / ECONOMY.PICKUPS_PER_WALLET_COIN);
         this.combo += 1;
         this.comboTimer = 2.6;
         if (this.combo > this.maxCombo) this.maxCombo = this.combo;

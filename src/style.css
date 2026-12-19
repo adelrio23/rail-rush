@@ -465,7 +465,15 @@ html, body {
 
 /* INTERACTIVE TUTORIAL BANNER */
 .tutorial-banner {
-  margin: auto auto 14px;
+  position: absolute;
+  left: 0;
+  right: 0;
+  width: max-content;
+  margin: 0 auto;
+  transform: none;
+  bottom: calc(var(--safe-bottom) + 118px);
+  pointer-events: none;
+  z-index: 5;
   padding: 12px 22px;
   border-radius: 22px;
   display: flex;
@@ -1107,4 +1115,10 @@ html, body {
   align-items: center;
   gap: 7px;
   flex-wrap: wrap;
+}
+
+/* §14: Rewarded Ad primary CTA highlight when short on coins */
+.btn-mint.btn-primary-highlight {
+  box-shadow: 0 0 0 3px rgba(255, 245, 170, 0.9), 0 0 28px rgba(59, 255, 156, 0.75);
+  transform: scale(1.03);
 }

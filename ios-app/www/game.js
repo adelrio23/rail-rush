@@ -630,9 +630,10 @@ function syncHomeUI() {
 
 function syncPowerupTray() {
   const s = save.stock;
-  pwrShieldTag.textContent = s.shield > 0 ? `x${s.shield}` : `${ECONOMY.SHIELD_COST}c`;
-  pwrMagnetTag.textContent = s.magnet > 0 ? `x${s.magnet}` : `${ECONOMY.MAGNET_COST}c`;
-  pwrJetTag.textContent = s.jet > 0 ? `x${s.jet}` : `${ECONOMY.JET_COST}c`;
+  const tag = (kind, cost) => (s[kind] > 0 ? `x${s[kind]}` : save.coins >= cost ? `${cost}c` : 'AD');
+  pwrShieldTag.textContent = tag('shield', ECONOMY.SHIELD_COST);
+  pwrMagnetTag.textContent = tag('magnet', ECONOMY.MAGNET_COST);
+  pwrJetTag.textContent = tag('jet', ECONOMY.JET_COST);
 }
 
 const TUT_ARROWS = {
@@ -702,6 +703,7 @@ function startRun(opts = {}) {
   shockwaves.length = 0;
   popups.length = 0;
   engine = new RailRushEngine(save, opts);
+  persistSave(); // persist once-ever first-play cue flag immediately
   homeScreen.classList.remove('active');
   hudScreen.classList.add('active');
   syncHudUI();
@@ -893,6 +895,9 @@ function showReviveModal(info) {
   const hasCoins = save.coins >= ECONOMY.REVIVE_COST;
   document.getElementById('btn-revive-coins').classList.toggle('hidden', !hasCoins);
   document.getElementById('btn-revive-shop').classList.toggle('hidden', hasCoins);
+  // §14: Watch Rewarded Ad is the primary highlighted CTA whenever short on coins.
+  const adBtn = document.getElementById('btn-revive-ad');
+  adBtn.classList.toggle('btn-primary-highlight', !hasCoins);
   modalRevive.classList.remove('hidden');
 }
 
@@ -973,7 +978,7 @@ document.getElementById('btn-pause-home').addEventListener('click', () => {
 });
 
 document.querySelectorAll('.pwr-btn').forEach((btn) => {
-  btn.addEventListener('click', () => {
+  btn.addEventListener('click', async () => {
     if (!engine || engine.phase !== 'running') return;
     const kind = btn.dataset.pwr;
     const res = engine.activatePowerup(kind);
@@ -981,8 +986,16 @@ document.querySelectorAll('.pwr-btn').forEach((btn) => {
       persistSave();
       syncHudUI();
     } else if (res.reason === 'insufficient_coins') {
-      sfxInvalidEdge();
-      showHudToast(`Need ${res.cost} Coins!`);
+      // §14: short on coins -> Watch 1 Rewarded Ad for 1 free power-up.
+      const ad = await showRewardedAd();
+      if (ad.rewarded && engine && engine.phase === 'running') {
+        engine.grantRewardedPowerup(kind);
+        sfxPowerup();
+        showHudToast(`FREE ${kind.toUpperCase()}!`);
+        syncHudUI();
+      } else {
+        showHudToast(`Need ${res.cost} Coins — ad not ready`);
+      }
     }
   });
 });
@@ -1169,6 +1182,7 @@ document.getElementById('toggle-motion').addEventListener('click', () => {
 });
 document.getElementById('btn-replay-tutorial').addEventListener('click', () => {
   save.tutorialSeen = false;
+  save.firstCueSeen = false;
   persistSave();
   closeAllModals();
   startRun();
@@ -1254,7 +1268,6 @@ function processEngineEvents() {
         sfxInvalidEdge();
         triggerShake(5, 0.14);
         spawnParticles(pPos.x + ev.dir * 26, pPos.y, '#FF6B4A', 8, 170);
-        showHudToast('OUTER RAIL!');
         break;
       case 'jump':
         sfxJump();
@@ -1328,7 +1341,6 @@ function processEngineEvents() {
         break;
       case 'tutorial_step':
         sfxReward();
-        showHudToast('NICE MOVE!');
         break;
       case 'tutorial_complete':
         persistSave();
@@ -1338,7 +1350,6 @@ function processEngineEvents() {
       case 'tutorial_stumble':
         sfxInvalidEdge();
         triggerShake(5, 0.16);
-        showHudToast('TRY THE SWIPE CUE!');
         break;
       case 'crash_impact': {
         sfxCrash();
@@ -2311,6 +2322,7 @@ window.__RAIL_RUSH__ = {
     if (!engine) return;
     engine.tutorialActive = false;
     save.tutorialSeen = true;
+    save.firstCueSeen = true;
     engine.phase = 'running';
     engine.distance = 248;
     engine.score = 1420;

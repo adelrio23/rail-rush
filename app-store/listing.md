@@ -22,7 +22,7 @@ Hit full speed above the skyline in **Space Runner**, an electrifying 3-lane end
 
 Weave around oncoming Vanguard Cruisers, Heavy Cargo Freighters, and Delta Interceptors as 3D warp stars and deep-space planets rush past you! Vault plasma laser barriers, slide under orbital laser gates, and leap through **Orbital Slingshot Rings** to blast straight through ships in your path!
 
-### WHY YOU'LL LOVE RAIL RUSH
+### WHY YOU'LL LOVE SPACE RUNNER: WARP RUSH
 - **Zero-Friction Swipe Controls:** Responsive left/right lane switching, snappy leaps, roll-unders, and mid-air fast-fall slams.
 - **Cosmic Star-Bridge & 4 Warp Sectors:** Race through Solar Rim, Emerald Nebula, Ringed Giant, and Aurora Core — smoothly shifting skies, nebulae, and glowing star-rails every 500m.
 - **Planet-Ring Slingshot Boosts & Fever:** Leap through suspended Orbital Rings for an invulnerable hyper-streak that shatters obstacles, plus Shields, Magnets, Jet Boosts, and 2x Fever Overdrive.
@@ -36,9 +36,9 @@ All localized descriptions verified **<= 55 characters**:
 |---|---|---|---|---|
 | Sky Starter Pack | `com.riverdevelopment.railrush.starter_pack` | Non-Consumable | $2.99 | Remove Ads + 500 Coins + Neon Hoverboard. *(41 chars)* |
 | Remove Ads | `com.riverdevelopment.railrush.remove_ads` | Non-Consumable | $3.99 | Permanently remove all interstitial ads. *(40 chars)* |
-| Coin Pouch | `com.riverdevelopment.railrush.coins_small` | Consumable | $0.99 | 500 Gold Coins for upgrades and skins. *(38 chars)* |
-| Sky Vault | `com.riverdevelopment.railrush.coins_medium` | Consumable | $2.99 | 1,800 Gold Coins to unlock runners fast. *(40 chars)* |
-| Mega Rail Stash | `com.riverdevelopment.railrush.coins_large` | Consumable | $6.99 | 5,000 Gold Coins for the full sky garage. *(41 chars)* |
+| Coin Pouch | `com.riverdevelopment.railrush.coins_small` | Consumable | $0.99 | 350 Gold Coins for upgrades and skins. *(38 chars)* |
+| Sky Vault | `com.riverdevelopment.railrush.coins_medium` | Consumable | $2.99 | 1,300 Gold Coins to unlock runners fast. *(40 chars)* |
+| Mega Star Stash | `com.riverdevelopment.railrush.coins_large` | Consumable | $6.99 | 3,800 Gold Coins for the full star garage. *(42 chars)* |
 
 ## App Privacy Disclosures (AdMob — 6 Items, then Publish)
 1. **Identifiers → Device ID:** Third-Party Advertising + Analytics, **Linked = Yes**, **Tracking = Yes**

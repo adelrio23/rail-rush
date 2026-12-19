@@ -1,4 +1,4 @@
-// Automated 50-run playable simulation for Space Runner: Warp Rush (Build 4)
+// Automated 50-run playable simulation for Space Runner: Warp Rush (Build 5)
 import { RailRushEngine, createDefaultSave, getBaseSpeedForDistance, SPEED_CURVE } from '../src/engine.js';
 
 function verifySpeedCurve() {
@@ -17,6 +17,9 @@ function runSim(runs = 50, targetSec = 40) {
   const curveSummary = verifySpeedCurve();
   let completed = 0;
   let totalCoins = 0;
+  let minWallet = Infinity;
+  let maxWallet = 0;
+  let totalPickups = 0;
   let totalDist = 0;
   let maxDist = 0;
   let totalSlingshots = 0;
@@ -67,13 +70,23 @@ function runSim(runs = 50, targetSec = 40) {
       steps++;
     }
     if (eng.phase === 'running') completed++;
-    totalCoins += eng.runCoins;
+    if (eng.phase === 'running' || eng.phase === 'dying') { eng.phase = 'revive'; eng.declineRevive(); }
+    else if (eng.phase === 'revive') eng.declineRevive();
+    const wallet = eng.runWalletPayout;
+    totalCoins += wallet;
+    totalPickups += eng.coinPickups;
+    minWallet = Math.min(minWallet, wallet);
+    maxWallet = Math.max(maxWallet, wallet);
     totalDist += eng.distance;
     if (eng.distance > maxDist) maxDist = eng.distance;
   }
 
   console.log(`[sim] Speed curve OK: ${curveSummary}`);
-  console.log(`[sim] ${runs} cosmic runs @ ${targetSec}s: ${completed}/${runs} survived (${Math.round((completed / runs) * 100)}%), avg dist ${Math.round(totalDist / runs)}m, max dist ${Math.round(maxDist)}m, avg coins ${Math.round(totalCoins / runs)}, slingshots=${totalSlingshots}, fevers=${feverCount}, maxSector=${maxSector}, nanErrors=${nanErrors}`);
+  console.log(`[sim] ${runs} cosmic runs @ ${targetSec}s: ${completed}/${runs} survived (${Math.round((completed / runs) * 100)}%), avg dist ${Math.round(totalDist / runs)}m, max dist ${Math.round(maxDist)}m, avg wallet coins/run ${(totalCoins / runs).toFixed(1)} (min ${minWallet}, max ${maxWallet}), avg pickups ${Math.round(totalPickups / runs)}, slingshots=${totalSlingshots}, fevers=${feverCount}, maxSector=${maxSector}, nanErrors=${nanErrors}`);
+  if (maxWallet > 40 || totalCoins / runs > 25) {
+    console.error('[sim] FAIL: §14 run wallet payout too high');
+    process.exit(1);
+  }
   if (nanErrors > 0 || completed < runs * 0.78) {
     console.error('[sim] FAIL: nanErrors or survival rate below threshold');
     process.exit(1);
