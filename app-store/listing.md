@@ -2,7 +2,7 @@
 
 ## App Identity
 - **App Name (Title, 30 chars max):** `Rail Rush: Sky Runner` (21 chars)
-- **Subtitle (30 chars max):** `Neon Rooftop Endless Runner` (27 chars)
+- **Subtitle (30 chars max):** `Cosmic Star-Rail Runner` (23 chars)
 - **Bundle ID:** `com.riverdevelopment.railrush`
 - **Primary Category:** Games → Action
 - **Secondary Category:** Games → Casual
@@ -15,17 +15,17 @@
 *(98 characters)*
 
 ## Promotional Text (170 chars max)
-Blast across elevated neon-sunset sky-rails! Swipe to dodge sky-trams, trigger 2X Fever Overdrive, and unlock custom runners and hoverboards.
+Surf the Cosmic Star-Bridge! Dodge ringed planets, leap through Orbital Slingshot Rings to smash asteroids, and warp through 4 deep-space sectors!
 
 ## App Description
 Hit full speed above the skyline in **Rail Rush: Sky Runner**, an electrifying 3-lane endless runner built for crisp one-thumb swipes and 60fps arcade flow!
 
-Weave between speeding futuristic sky-trams, vault over glowing caution hurdles, and roll beneath neon gantry arches as the sunset city blurs past. Chain golden coin lines and close-call lane dodges to ignite **Fever Overdrive** — smashing straight through obstacles at 2x score!
+Weave around glowing ringed planets and floating moons, vault plasma hurdles, roll beneath orbital asteroid gates, and leap through **Orbital Slingshot Rings** to smash meteors in your path! Warp through 4 dazzling cosmic sectors every 500m.
 
 ### WHY YOU'LL LOVE RAIL RUSH
 - **Zero-Friction Swipe Controls:** Responsive left/right lane switching, snappy leaps, roll-unders, and mid-air fast-fall slams.
-- **Neon-Sunset Sky-Rail World:** Elevated 3-lane rails, glowing suspension arches, parallax city towers, and silky 60fps action on iPhone & iPad.
-- **Fever Overdrive & Power-Ups:** Activate Hoverboard Shields, Coin Magnets, Jet Boosts, and 2x Multiplier Stars to push your high score higher.
+- **Cosmic Star-Bridge & 4 Warp Sectors:** Race through Solar Rim, Emerald Nebula, Ringed Giant, and Aurora Core — smoothly shifting skies, nebulae, and glowing star-rails every 500m.
+- **Planet-Ring Slingshot Boosts & Fever:** Leap through suspended Orbital Rings for an invulnerable hyper-streak that shatters obstacles, plus Shields, Magnets, Jet Boosts, and 2x Fever Overdrive.
 - **Sky Garage & Daily Streak:** Unlock 5 distinct runners and 4 hoverboards with your coins, and claim escalating 7-day Daily Streak rewards.
 - **Play Offline Anywhere:** Instant restarts with zero waiting — perfect for quick arcade sessions anywhere.
 

@@ -1,11 +1,11 @@
-// Rail Rush: Sky Runner — Pure Simulation, Physics, Onboarding & Economy Engine
+// Rail Rush: Sky Runner (Build 2) — Cosmic Star-Bridge Simulation, Physics, Slingshot Rings, Warp Sectors & Economy Engine
 
 export const RUNNERS = [
   { id: 'volt', name: 'Volt', cost: 0, primary: '#22F2FF', secondary: '#FFD166', suit: '#19224A', visor: '#7BF8FF', tagline: 'Starter Sky Sprinter' },
-  { id: 'nova', name: 'Nova', cost: 350, primary: '#FF4FD8', secondary: '#FFF07C', suit: '#2A1449', visor: '#FF9BF0', tagline: 'Neon Sunset Ace' },
+  { id: 'nova', name: 'Nova', cost: 350, primary: '#FF4FD8', secondary: '#FFF07C', suit: '#2A1449', visor: '#FF9BF0', tagline: 'Neon Nebula Ace' },
   { id: 'ember', name: 'Ember', cost: 700, primary: '#FF6B35', secondary: '#FFE169', suit: '#3A1520', visor: '#FFB870', tagline: 'Solar Flare Striker' },
-  { id: 'drift', name: 'Drift', cost: 1200, primary: '#3BFF9C', secondary: '#22F2FF', suit: '#11333B', visor: '#9EFFD0', tagline: 'Cyber Mint Phantom' },
-  { id: 'zenith', name: 'Zenith', cost: 2000, primary: '#B388FF', secondary: '#FFE87A', suit: '#1E1448', visor: '#FFFFFF', tagline: 'Apex Rail Legend' },
+  { id: 'drift', name: 'Drift', cost: 1200, primary: '#3BFF9C', secondary: '#22F2FF', suit: '#11333B', visor: '#9EFFD0', tagline: 'Emerald Aurora Runner' },
+  { id: 'zenith', name: 'Zenith', cost: 2000, primary: '#B388FF', secondary: '#FFE87A', suit: '#1E1448', visor: '#FFFFFF', tagline: 'Apex Star-Bridge Legend' },
 ];
 
 export const HOVERBOARDS = [
@@ -24,6 +24,102 @@ export const DAILY_REWARDS = [
   { day: 6, coins: 350, shields: 0, label: '350 Coins' },
   { day: 7, coins: 600, shields: 3, label: '600 Coins + 3 Shields' },
 ];
+
+// 4 distinct Cosmic Warp Sectors (transitions smoothly every 500m)
+export const COSMIC_SECTORS = [
+  {
+    id: 'solar_rim',
+    name: 'SOLAR RIM',
+    skyTop: [8, 4, 30],
+    skyMid: [38, 12, 82],
+    skyLow: [168, 36, 110],
+    skyHorizon: [255, 168, 92],
+    nebulaA: 'rgba(255, 92, 168, 0.28)',
+    nebulaB: 'rgba(255, 196, 86, 0.22)',
+    railGlow: '#22F2FF',
+    tieGlow: 'rgba(86, 224, 255, 0.45)',
+    pylonGlow: 'rgba(255, 112, 198, 0.58)',
+    hasRingedHorizon: false,
+  },
+  {
+    id: 'emerald_nebula',
+    name: 'EMERALD NEBULA',
+    skyTop: [4, 18, 32],
+    skyMid: [9, 54, 72],
+    skyLow: [16, 128, 118],
+    skyHorizon: [96, 255, 196],
+    nebulaA: 'rgba(59, 255, 156, 0.28)',
+    nebulaB: 'rgba(34, 242, 255, 0.22)',
+    railGlow: '#3BFF9C',
+    tieGlow: 'rgba(59, 255, 156, 0.45)',
+    pylonGlow: 'rgba(34, 242, 255, 0.58)',
+    hasRingedHorizon: false,
+  },
+  {
+    id: 'ringed_giant',
+    name: 'RINGED GIANT',
+    skyTop: [10, 6, 38],
+    skyMid: [44, 18, 106],
+    skyLow: [112, 34, 168],
+    skyHorizon: [216, 118, 255],
+    nebulaA: 'rgba(182, 104, 255, 0.30)',
+    nebulaB: 'rgba(255, 79, 216, 0.24)',
+    railGlow: '#FF66E0',
+    tieGlow: 'rgba(218, 130, 255, 0.46)',
+    pylonGlow: 'rgba(130, 225, 255, 0.58)',
+    hasRingedHorizon: true,
+  },
+  {
+    id: 'aurora_core',
+    name: 'AURORA CORE',
+    skyTop: [6, 14, 44],
+    skyMid: [22, 48, 128],
+    skyLow: [148, 52, 168],
+    skyHorizon: [255, 224, 128],
+    nebulaA: 'rgba(72, 224, 255, 0.30)',
+    nebulaB: 'rgba(255, 218, 102, 0.26)',
+    railGlow: '#FFE169',
+    tieGlow: 'rgba(160, 246, 255, 0.52)',
+    pylonGlow: 'rgba(255, 214, 102, 0.65)',
+    hasRingedHorizon: false,
+  },
+];
+
+export const SECTOR_DISTANCE = 500;
+
+export const SPEED_CURVE = {
+  TUTORIAL: 13.5,
+  START: 17.0, // ~32% slower than Build 1's 25.0 for crisp planetary readability
+  MAX: 44.0,
+};
+
+export const DEATH_TIMING = {
+  HITSTOP_SEC: 0.12,     // 120ms slow-mo impact hitstop (~0.12x timeScale)
+  TRANSITION_SEC: 0.50,  // 0.5s eased shatter + camera pull-back into Revive/Summary
+  TOTAL_SEC: 0.62,
+};
+
+export function getBaseSpeedForDistance(distance) {
+  const d = Math.max(0, distance);
+  if (d <= 500) {
+    // 0m -> 500m: 17.0 -> 23.0
+    return SPEED_CURVE.START + (d / 500) * 6.0;
+  }
+  if (d <= 1500) {
+    // 500m -> 1500m: 23.0 -> 31.0
+    return 23.0 + ((d - 500) / 1000) * 8.0;
+  }
+  if (d <= 3000) {
+    // 1500m -> 3000m: 31.0 -> 39.0
+    return 31.0 + ((d - 1500) / 1500) * 8.0;
+  }
+  // 3000m+: gentle asymptotic climb capped at 44.0
+  return Math.min(SPEED_CURVE.MAX, 39.0 + ((d - 3000) / 2000) * 5.0);
+}
+
+export function getSectorIndexForDistance(distance) {
+  return Math.floor(Math.max(0, distance) / SECTOR_DISTANCE) % COSMIC_SECTORS.length;
+}
 
 export const ECONOMY = {
   STARTER_COINS: 150,
@@ -119,7 +215,6 @@ export function purchaseBoard(save, boardId) {
   return { ok: true, unlocked: true, board: b };
 }
 
-// Seeded PRNG (mulberry32) so tests & simulations are 100% reproducible
 export function createRng(seed = 1337) {
   let s = seed >>> 0;
   return function next() {
@@ -129,6 +224,8 @@ export function createRng(seed = 1337) {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
+
+const PLANET_VARIANTS = ['ringed', 'moon', 'gas'];
 
 export class RailRushEngine {
   constructor(save, options = {}) {
@@ -149,7 +246,7 @@ export class RailRushEngine {
   }
 
   resetRun() {
-    this.phase = 'running'; // 'running' | 'paused' | 'revive' | 'gameover'
+    this.phase = 'running'; // 'running' | 'paused' | 'dying' | 'revive' | 'gameover'
     this.time = 0;
     this.distance = 0;
     this.score = 0;
@@ -158,20 +255,32 @@ export class RailRushEngine {
     this.comboTimer = 0;
     this.maxCombo = 0;
     this.nearMisses = 0;
+    this.slingshotsHit = 0;
     this.revivesUsed = 0;
     this.doubledCoins = false;
 
-    // Speed & difficulty curve
+    // Cosmic Warp Sector tracking (transitions every 500m)
+    this.sectorIndex = 0;
+    this.sectorNumber = 1;
+    this.sectorBlend = 1; // 0..1 smooth cross-fade
+    this.prevSectorIndex = 0;
+
+    // Death hitstop & smooth shatter sequence
+    this.deathTimer = 0;
+    this.timeScale = 1;
+    this.cameraPullback = 0;
+
+    // Speed & difficulty curve (Build 2: ~32% slower start, smooth readable ramp)
     this.tutorialActive = !this.save.tutorialSeen;
-    this.tutorialStep = 0; // 0=switch, 1=jump, 2=roll
+    this.tutorialStep = 0;
     this.tutorialStepTime = 0;
-    this.baseSpeed = this.tutorialActive ? 19 : 25;
-    this.maxSpeed = 54;
+    this.baseSpeed = this.tutorialActive ? SPEED_CURVE.TUTORIAL : SPEED_CURVE.START;
+    this.maxSpeed = SPEED_CURVE.MAX;
     this.speed = this.baseSpeed;
 
     // Player physics
-    this.lane = 1; // 0=left, 1=center, 2=right
-    this.laneX = 1; // interpolated 0..2
+    this.lane = 1;
+    this.laneX = 1;
     this.jumpY = 0;
     this.jumpVy = 0;
     this.rollTimer = 0;
@@ -180,9 +289,10 @@ export class RailRushEngine {
     this.invincibleTimer = 0;
     this.stumbleFlash = 0;
 
-    // Power-ups & Fever
-    this.feverCharge = 0; // 0..100
-    this.feverTimer = 0;  // 8s when active
+    // Power-ups, Slingshot Surge & Fever
+    this.feverCharge = 0;
+    this.feverTimer = 0;
+    this.slingshotTimer = 0;
     this.magnetTimer = 0;
     this.shieldTimer = 0;
     this.jetTimer = 0;
@@ -192,18 +302,20 @@ export class RailRushEngine {
     this.obstacles = [];
     this.coins = [];
     this.pickups = [];
-    this.nextSpawnZ = 34;
+    this.rings = []; // Signature Orbital Slingshot Rings
+    this.nextSpawnZ = 38;
     this.entityId = 1;
     this.trackCurve = 0;
     this.trackCurveTarget = 0;
-    this.curveTimer = 4;
+    this.curveTimer = 4.5;
 
     if (this.tutorialActive) {
       this._spawnTutorialStage(0);
     } else {
-      // Gentle welcoming opening coin line
-      this._spawnCoinLine(1, 18, 6, 3.2, 0.55);
-      this.nextSpawnZ = 44;
+      // Welcoming opening Star-Coin line + signature Orbital Slingshot Ring visible within first 5 seconds!
+      this._spawnCoinArc(1, 22, 4, 3.0);
+      this.rings.push({ id: this.entityId++, lane: 1, y: 1.65, z: 36, triggered: false });
+      this.nextSpawnZ = 56;
     }
   }
 
@@ -220,7 +332,11 @@ export class RailRushEngine {
     return TUTORIAL_STEPS[this.tutorialStep] || null;
   }
 
-  // --- Player Inputs ---
+  getCurrentSector() {
+    return COSMIC_SECTORS[this.sectorIndex];
+  }
+
+  // --- Player Inputs (<16ms swipe response) ---
   swipeLeft() {
     if (this.phase !== 'running') return false;
     if (this.lane === 0) {
@@ -254,9 +370,9 @@ export class RailRushEngine {
   swipeUp() {
     if (this.phase !== 'running') return false;
     if (this.jetTimer > 0) return false;
-    if (this.jumpY > 0.08) return false; // already airborne
+    if (this.jumpY > 0.08) return false;
     this.rollTimer = 0;
-    this.jumpVy = 15.6;
+    this.jumpVy = 15.8;
     this.emit('jump', { lane: this.lane });
     this._onTutorialAction('jump');
     return true;
@@ -266,12 +382,11 @@ export class RailRushEngine {
     if (this.phase !== 'running') return false;
     if (this.jetTimer > 0) return false;
     if (this.jumpY > 0.08) {
-      // Fast-fall slam!
       this.jumpVy = -29;
-      this.rollTimer = 0.55;
+      this.rollTimer = 0.58;
       this.emit('slam', { lane: this.lane });
     } else {
-      this.rollTimer = 0.65;
+      this.rollTimer = 0.68;
       this.emit('roll', { lane: this.lane });
     }
     this._onTutorialAction('roll');
@@ -330,10 +445,12 @@ export class RailRushEngine {
 
     this.revivesUsed += 1;
     this.phase = 'running';
+    this.deathTimer = 0;
+    this.timeScale = 1;
+    this.cameraPullback = 0;
     this.invincibleTimer = 2.6;
     this.shieldTimer = Math.max(this.shieldTimer, 4.0);
-    // Clear nearby obstacles cleanly so revive feels heroic & fair
-    this.obstacles = this.obstacles.filter((o) => o.z > 32 || o.z < -4);
+    this.obstacles = this.obstacles.filter((o) => o.z > 34 || o.z < -4);
     this.emit('revived', { method });
     return { ok: true, method };
   }
@@ -355,7 +472,6 @@ export class RailRushEngine {
 
   _finalizeGameOver() {
     this.phase = 'gameover';
-    // Run completion bonus faucet
     const distBonus = this.distance >= 200 ? 25 : (this.distance >= 80 ? 10 : 0);
     const totalEarned = this.runCoins + distBonus;
     this.save.coins += totalEarned;
@@ -388,32 +504,30 @@ export class RailRushEngine {
       this.save.tutorialSeen = true;
       this.invincibleTimer = Math.max(this.invincibleTimer, 2.2);
       this.obstacles = this.obstacles.filter((o) => o.z > 42);
+      // Spawn an immediate Orbital Slingshot Ring right after onboarding so players experience the twist!
+      this.rings.push({ id: this.entityId++, lane: this.lane, y: 1.65, z: 34, triggered: false });
       this.emit('tutorial_complete', {});
-      this.nextSpawnZ = Math.max(this.nextSpawnZ, 50);
+      this.nextSpawnZ = Math.max(this.nextSpawnZ, 52);
     } else {
       this._spawnTutorialStage(this.tutorialStep);
     }
   }
 
   _spawnTutorialStage(stepIdx) {
-    // Clear far clutter and lay down a clear coin-guided teaching pattern
     this.obstacles = this.obstacles.filter((o) => o.z < 12);
     if (stepIdx === 0) {
-      // Guide lane switch with a curving coin line to lane 2
       this._spawnCoinLine(1, 14, 3, 3.0, 0.55);
       this._spawnCoinLine(2, 24, 5, 3.0, 0.55);
-      this.nextSpawnZ = 56;
+      this.nextSpawnZ = 58;
     } else if (stepIdx === 1) {
-      // Guide jump with a low barrier + coin arc over it
       const lane = this.lane;
-      this.obstacles.push({ id: this.entityId++, type: 'low', lane, z: 34, len: 1.8, nearMissed: false });
-      this._spawnCoinArc(lane, 29, 5, 2.5);
+      this.obstacles.push({ id: this.entityId++, type: 'low', lane, z: 32, len: 1.8, nearMissed: false });
+      this._spawnCoinArc(lane, 27, 4, 2.6);
       this.nextSpawnZ = 60;
     } else if (stepIdx === 2) {
-      // Guide roll with an overhead arch + low coin line
       const lane = this.lane;
-      this.obstacles.push({ id: this.entityId++, type: 'high', lane, z: 34, len: 2.2, nearMissed: false });
-      this._spawnCoinLine(lane, 28, 5, 2.6, 0.35);
+      this.obstacles.push({ id: this.entityId++, type: 'high', lane, z: 32, len: 2.2, nearMissed: false });
+      this._spawnCoinLine(lane, 26, 4, 2.8, 0.35);
       this.nextSpawnZ = 60;
     }
   }
@@ -431,7 +545,7 @@ export class RailRushEngine {
     }
   }
 
-  _spawnCoinArc(lane, startZ, count, spacing = 2.4) {
+  _spawnCoinArc(lane, startZ, count, spacing = 2.6) {
     for (let i = 0; i < count; i++) {
       const t = i / Math.max(1, count - 1);
       const y = 0.55 + Math.sin(t * Math.PI) * 1.9;
@@ -460,61 +574,87 @@ export class RailRushEngine {
     }
   }
 
+  _pickPlanetVariant() {
+    return PLANET_VARIANTS[Math.floor(this.rng() * PLANET_VARIANTS.length)];
+  }
+
   _spawnWave(zStart) {
-    // Always guarantee at least 1 clear or jumpable/rollable lane!
     const r = this.rng();
-    const diff = Math.min(1, this.distance / 2200);
+    const diff = Math.min(1, this.distance / 2400);
     const openLane = Math.floor(this.rng() * 3);
 
     if (r < 0.32) {
-      // Two sky-trams leaving openLane clear, plus coin line in openLane
+      // Twin Cosmic Planets (Ringed Planet / Cratered Moon / Gas Giant) leaving openLane clear
       for (let l = 0; l < 3; l++) {
         if (l === openLane) continue;
-        this.obstacles.push({ id: this.entityId++, type: 'train', lane: l, z: zStart, len: 10.5, nearMissed: false });
+        this.obstacles.push({
+          id: this.entityId++,
+          type: 'planet',
+          variant: this._pickPlanetVariant(),
+          lane: l,
+          z: zStart,
+          len: 7.2,
+          nearMissed: false,
+        });
       }
       this._spawnCoinLine(openLane, zStart - 3, 4, 3.2, 0.55);
-      return zStart + 26 - diff * 5;
+      // Optional Orbital Slingshot Ring ahead of the open lane!
+      if (this.rng() < 0.45) {
+        this.rings.push({ id: this.entityId++, lane: openLane, y: 1.65, z: zStart + 11, triggered: false });
+      }
+      return zStart + 28 - diff * 5;
     }
 
     if (r < 0.58) {
-      // Hurdle row: low barriers across 2 or 3 lanes with coin arc in one lane
+      // Plasma Asteroid Hurdles with jumpable Star-Coin arc + Orbital Ring
       const arcLane = Math.floor(this.rng() * 3);
       for (let l = 0; l < 3; l++) {
         if (l === openLane && this.rng() < 0.45) continue;
         this.obstacles.push({ id: this.entityId++, type: 'low', lane: l, z: zStart, len: 1.8, nearMissed: false });
       }
       this._spawnCoinArc(arcLane, zStart - 5, 4, 2.6);
-      return zStart + 21 - diff * 4;
+      if (this.rng() < 0.55) {
+        this.rings.push({ id: this.entityId++, lane: arcLane, y: 1.75, z: zStart + 0.5, triggered: false });
+      }
+      return zStart + 23 - diff * 4;
     }
 
     if (r < 0.80) {
-      // Overhead sky-arch + staggered train
+      // High Orbital Asteroid Gate (roll under) + staggered Ringed Planet
       this.obstacles.push({ id: this.entityId++, type: 'high', lane: openLane, z: zStart, len: 2.2, nearMissed: false });
       this._spawnCoinLine(openLane, zStart - 4, 4, 2.8, 0.38);
       const sideLane = (openLane + 1) % 3;
-      this.obstacles.push({ id: this.entityId++, type: 'train', lane: sideLane, z: zStart + 4, len: 9.5, nearMissed: false });
-      return zStart + 24 - diff * 4;
+      this.obstacles.push({
+        id: this.entityId++,
+        type: 'planet',
+        variant: this._pickPlanetVariant(),
+        lane: sideLane,
+        z: zStart + 4,
+        len: 7.2,
+        nearMissed: false,
+      });
+      return zStart + 26 - diff * 4;
     }
 
-    // Slalom pattern: train in lane 0, low in lane 1, high in lane 2
-    const types = ['train', 'low', 'high'];
+    // Cosmic Slalom: Planet + Plasma Hurdle + Orbital Gate across the 3 lanes
+    const types = ['planet', 'low', 'high'];
     const shift = Math.floor(this.rng() * 3);
     for (let l = 0; l < 3; l++) {
       const t = types[(l + shift) % 3];
       this.obstacles.push({
         id: this.entityId++,
         type: t,
+        variant: t === 'planet' ? this._pickPlanetVariant() : undefined,
         lane: l,
-        z: zStart + (t === 'train' ? 2 : 0),
-        len: t === 'train' ? 9.5 : 2.0,
+        z: zStart + (t === 'planet' ? 2 : 0),
+        len: t === 'planet' ? 7.2 : 2.0,
         nearMissed: false,
       });
     }
     const coinLane = (1 + shift) % 3;
     this._spawnCoinArc(coinLane, zStart - 5, 4, 2.5);
 
-    // Occasional power-up pickup (~22% chance per slalom/wave)
-    if (this.rng() < 0.38) {
+    if (this.rng() < 0.42) {
       const kinds = ['magnet', 'shield', 'jet', 'multiplier'];
       const kind = kinds[Math.floor(this.rng() * kinds.length)];
       this.pickups.push({
@@ -526,7 +666,7 @@ export class RailRushEngine {
         collected: false,
       });
     }
-    return zStart + 26 - diff * 5;
+    return zStart + 28 - diff * 5;
   }
 
   _checkNearMissOnSwitch() {
@@ -556,37 +696,114 @@ export class RailRushEngine {
     }
   }
 
+  _triggerSlingshot(ring) {
+    ring.triggered = true;
+    this.slingshotsHit += 1;
+    this.slingshotTimer = Math.max(this.slingshotTimer, 2.8);
+    this.combo += 2;
+    this.comboTimer = 3.4;
+    if (this.combo > this.maxCombo) this.maxCombo = this.combo;
+    const pts = 150 * this.getScoreMultiplier();
+    this.score += pts;
+    this._addFever(22);
+    this.emit('slingshot', { pts, lane: ring.lane, combo: this.combo });
+  }
+
+  _beginDeathSequence(obstacle) {
+    this.phase = 'dying';
+    this.deathTimer = 0;
+    this.timeScale = 0.12;
+    this.cameraPullback = 0;
+    this.emit('crash_impact', {
+      lane: obstacle.lane,
+      obstacleType: obstacle.type,
+      variant: obstacle.variant || null,
+    });
+  }
+
   step(rawDt) {
-    if (this.phase !== 'running') return;
     const dt = Math.min(0.05, Math.max(0.001, rawDt));
+
+    // Clean 3-phase death sequence: 120ms slow-mo hitstop -> 0.5s shatter + pullback -> Revive/Summary
+    if (this.phase === 'dying') {
+      this.deathTimer += dt;
+      if (this.deathTimer < DEATH_TIMING.HITSTOP_SEC) {
+        this.timeScale = 0.12;
+        this.cameraPullback = (this.deathTimer / DEATH_TIMING.HITSTOP_SEC) * 0.15;
+      } else {
+        const t = Math.min(1, (this.deathTimer - DEATH_TIMING.HITSTOP_SEC) / DEATH_TIMING.TRANSITION_SEC);
+        // Smooth ease-out camera pullback & world deceleration
+        const eased = 1 - Math.pow(1 - t, 3);
+        this.timeScale = 0.12 * (1 - eased);
+        this.cameraPullback = 0.15 + eased * 0.85;
+      }
+
+      // Gently advance world at slow-mo timeScale during hitstop
+      const slowDz = this.speed * dt * this.timeScale;
+      for (const o of this.obstacles) o.z -= slowDz;
+      for (const c of this.coins) c.z -= slowDz;
+      for (const r of this.rings) r.z -= slowDz;
+
+      if (this.deathTimer >= DEATH_TIMING.TOTAL_SEC) {
+        if (this.revivesUsed < ECONOMY.MAX_REVIVES_PER_RUN) {
+          this.phase = 'revive';
+          this.emit('offer_revive', {
+            score: Math.floor(this.score),
+            distance: Math.floor(this.distance),
+            reviveCost: ECONOMY.REVIVE_COST,
+          });
+        } else {
+          this._finalizeGameOver();
+        }
+      }
+      return;
+    }
+
+    if (this.phase !== 'running') return;
     this.time += dt;
 
-    // Gentle curve sway for visual dynamism
+    // Gentle track curve sway
     this.curveTimer -= dt;
     if (this.curveTimer <= 0) {
-      this.curveTimer = 4.5 + this.rng() * 4;
-      this.trackCurveTarget = (this.rng() - 0.5) * 0.85;
+      this.curveTimer = 4.8 + this.rng() * 4.0;
+      this.trackCurveTarget = (this.rng() - 0.5) * 0.8;
     }
     this.trackCurve += (this.trackCurveTarget - this.trackCurve) * Math.min(1, dt * 1.1);
 
-    // Speed progression
+    // Smooth readable speed curve
     if (this.tutorialActive) {
-      this.speed = 19;
+      this.speed = SPEED_CURVE.TUTORIAL;
       this.tutorialStepTime += dt;
-      // Keep tutorial obstacles looping gently if player hasn't done the action yet
-      if (this.tutorialStepTime > 4.2 && this.obstacles.length === 0 && this.tutorialStep > 0) {
+      if (this.tutorialStepTime > 4.6 && this.obstacles.length === 0 && this.tutorialStep > 0) {
         this.tutorialStepTime = 0;
         this._spawnTutorialStage(this.tutorialStep);
       }
     } else {
-      const targetSpeed = Math.min(this.maxSpeed, 25 + this.distance * 0.0115);
-      const boost = this.jetTimer > 0 ? 14 : (this.feverTimer > 0 ? 7 : 0);
-      this.speed += ((targetSpeed + boost) - this.speed) * Math.min(1, dt * 3.5);
+      const targetSpeed = getBaseSpeedForDistance(this.distance);
+      const boost = this.jetTimer > 0 ? 12 : (this.slingshotTimer > 0 ? 11 : (this.feverTimer > 0 ? 6 : 0));
+      this.speed += ((targetSpeed + boost) - this.speed) * Math.min(1, dt * 3.2);
     }
 
     const dz = this.speed * dt;
     this.distance += dz;
     this.score += dz * 1.8 * this.getScoreMultiplier();
+
+    // Cosmic Warp Sector transitions every 500m
+    const newSectorNum = Math.floor(this.distance / SECTOR_DISTANCE) + 1;
+    if (newSectorNum > this.sectorNumber) {
+      this.prevSectorIndex = this.sectorIndex;
+      this.sectorNumber = newSectorNum;
+      this.sectorIndex = getSectorIndexForDistance(this.distance);
+      this.sectorBlend = 0;
+      this.emit('sector_warp', {
+        sectorNumber: this.sectorNumber,
+        sectorIndex: this.sectorIndex,
+        name: COSMIC_SECTORS[this.sectorIndex].name,
+      });
+    }
+    if (this.sectorBlend < 1) {
+      this.sectorBlend = Math.min(1, this.sectorBlend + dt * 0.65);
+    }
 
     // Timers
     if (this.rollTimer > 0) this.rollTimer = Math.max(0, this.rollTimer - dt);
@@ -594,6 +811,7 @@ export class RailRushEngine {
     if (this.invincibleTimer > 0) this.invincibleTimer = Math.max(0, this.invincibleTimer - dt);
     if (this.stumbleFlash > 0) this.stumbleFlash = Math.max(0, this.stumbleFlash - dt);
     if (this.feverTimer > 0) this.feverTimer = Math.max(0, this.feverTimer - dt);
+    if (this.slingshotTimer > 0) this.slingshotTimer = Math.max(0, this.slingshotTimer - dt);
     if (this.magnetTimer > 0) this.magnetTimer = Math.max(0, this.magnetTimer - dt);
     if (this.shieldTimer > 0) this.shieldTimer = Math.max(0, this.shieldTimer - dt);
     if (this.multiplierTimer > 0) this.multiplierTimer = Math.max(0, this.multiplierTimer - dt);
@@ -603,20 +821,16 @@ export class RailRushEngine {
       this.jumpY += (3.1 - this.jumpY) * Math.min(1, dt * 8);
       this.jumpVy = 0;
       if (this.jetTimer === 0) {
-        // Safe descent invincibility
         this.invincibleTimer = Math.max(this.invincibleTimer, 1.4);
       }
-    } else {
-      // Jump & gravity
-      if (this.jumpY > 0 || this.jumpVy !== 0) {
-        this.jumpY += this.jumpVy * dt;
-        const grav = this.jumpVy < 0 ? 52 : 38;
-        this.jumpVy -= grav * dt;
-        if (this.jumpY <= 0) {
-          this.jumpY = 0;
-          this.jumpVy = 0;
-          this.emit('land', { lane: this.lane });
-        }
+    } else if (this.jumpY > 0 || this.jumpVy !== 0) {
+      this.jumpY += this.jumpVy * dt;
+      const grav = this.jumpVy < 0 ? 52 : 36;
+      this.jumpVy -= grav * dt;
+      if (this.jumpY <= 0) {
+        this.jumpY = 0;
+        this.jumpVy = 0;
+        this.emit('land', { lane: this.lane });
       }
     }
 
@@ -634,9 +848,9 @@ export class RailRushEngine {
       this.nextSpawnZ = this._spawnWave(Math.max(95, this.nextSpawnZ));
     }
 
-    const magnetActive = this.magnetTimer > 0 || this.feverTimer > 0;
+    const magnetActive = this.magnetTimer > 0 || this.feverTimer > 0 || this.slingshotTimer > 0;
 
-    // Update coins
+    // Update Star-Coins
     for (const c of this.coins) {
       c.z -= dz;
       if (c.collected) continue;
@@ -646,7 +860,7 @@ export class RailRushEngine {
       }
       const dx = Math.abs(c.x - this.laneX);
       const dy = Math.abs(c.y - (this.jumpY + (this.rollTimer > 0 ? 0.35 : 0.7)));
-      if (c.z > -1.3 && c.z < 1.8 && dx < 0.58 && dy < 1.05) {
+      if (c.z > -1.3 && c.z < 1.8 && dx < 0.6 && dy < 1.08) {
         c.collected = true;
         const mult = this.multiplierTimer > 0 ? 2 : 1;
         this.runCoins += mult;
@@ -660,50 +874,59 @@ export class RailRushEngine {
     }
     this.coins = this.coins.filter((c) => !c.collected && c.z > -6);
 
+    // Update Orbital Slingshot Rings (jump through to trigger Slingshot Surge!)
+    for (const ring of this.rings) {
+      ring.z -= dz;
+      if (ring.triggered) continue;
+      const dx = Math.abs(ring.lane - this.laneX);
+      const airborne = this.jumpY > 0.65 || this.jetTimer > 0;
+      if (ring.z > -1.2 && ring.z < 1.8 && dx < 0.65 && airborne) {
+        this._triggerSlingshot(ring);
+      }
+    }
+    this.rings = this.rings.filter((r) => !r.triggered && r.z > -6);
+
     // Update power-up pickups
     for (const p of this.pickups) {
       p.z -= dz;
       if (p.collected) continue;
       const dx = Math.abs(p.lane - this.laneX);
-      if (p.z > -1.4 && p.z < 1.9 && dx < 0.62) {
+      if (p.z > -1.4 && p.z < 1.9 && dx < 0.64) {
         p.collected = true;
         this._applyPowerupEffect(p.kind);
       }
     }
     this.pickups = this.pickups.filter((p) => !p.collected && p.z > -6);
 
-    // Update obstacles & collision checks (forgiving hitboxes)
+    // Update obstacles & forgiving collision checks (~80% hitbox)
     for (const o of this.obstacles) {
       o.z -= dz;
       if (o.smashed) continue;
 
       const zFront = o.z;
       const zBack = o.z + o.len;
-      // Player sits around z = 0..1.1; forgiving overlap window
-      const zHit = zFront < 1.05 && zBack > -0.35;
-      const xHit = Math.abs(o.lane - this.laneX) < 0.42;
+      const zHit = zFront < 1.0 && zBack > -0.3;
+      const xHit = Math.abs(o.lane - this.laneX) < 0.40;
 
       if (zHit && xHit) {
-        // Check clearance
         if (this.jetTimer > 0) continue;
         if (o.type === 'low' && (this.jumpY > 0.45 || this.jumpVy > 8)) continue;
         if (o.type === 'high' && this.rollTimer > 0) continue;
 
-        // Fever overdrive smashes obstacles for bonus points!
-        if (this.feverTimer > 0) {
+        // Slingshot Surge or Fever Overdrive smashes planets & asteroids for shatter points!
+        if (this.slingshotTimer > 0 || this.feverTimer > 0) {
           o.smashed = true;
-          this.score += 50 * this.getScoreMultiplier();
-          this.emit('smash', { lane: o.lane, type: o.type });
+          const pts = (this.slingshotTimer > 0 ? 75 : 50) * this.getScoreMultiplier();
+          this.score += pts;
+          this.emit('smash', { lane: o.lane, type: o.type, pts, slingshot: this.slingshotTimer > 0 });
           continue;
         }
 
-        // Post-revive or post-shield invincibility
         if (this.invincibleTimer > 0) {
           o.smashed = true;
           continue;
         }
 
-        // During interactive tutorial, never kill a brand-new player — give a gentle stumble bounce & remind cue
         if (this.tutorialActive) {
           o.smashed = true;
           this.stumbleFlash = 0.45;
@@ -711,7 +934,6 @@ export class RailRushEngine {
           continue;
         }
 
-        // Hoverboard Shield absorbs 1 crash cleanly!
         if (this.shieldTimer > 0) {
           this.shieldTimer = 0;
           this.invincibleTimer = 1.6;
@@ -721,18 +943,8 @@ export class RailRushEngine {
           continue;
         }
 
-        // Crash -> Offer Revive if under cap, else Game Over
-        this.emit('crash', { lane: o.lane, type: o.type });
-        if (this.revivesUsed < ECONOMY.MAX_REVIVES_PER_RUN) {
-          this.phase = 'revive';
-          this.emit('offer_revive', {
-            score: Math.floor(this.score),
-            distance: Math.floor(this.distance),
-            reviveCost: ECONOMY.REVIVE_COST,
-          });
-        } else {
-          this._finalizeGameOver();
-        }
+        // Clean 3-phase death animation (120ms slow-mo hitstop -> 0.5s shatter -> Revive/Summary)
+        this._beginDeathSequence(o);
         return;
       }
     }

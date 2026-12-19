@@ -127,6 +127,19 @@ export function sfxNearMiss() {
   hapticImpact('MEDIUM');
 }
 
+export function sfxSlingshot() {
+  tone(330, 0.22, 'sine', 0.13, 990);
+  tone(660, 0.24, 'triangle', 0.11, 1480, 0.04);
+  tone(990, 0.20, 'sine', 0.09, 1760, 0.09);
+  hapticNotify('SUCCESS');
+}
+
+export function sfxSectorWarp() {
+  tone(220, 0.36, 'sine', 0.11, 660);
+  tone(440, 0.32, 'triangle', 0.08, 880, 0.08);
+  hapticImpact('MEDIUM');
+}
+
 export function sfxPowerup() {
   [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
     tone(f, 0.14, 'triangle', 0.11, f * 1.04, i * 0.045);
@@ -149,9 +162,10 @@ export function sfxShieldBreak() {
 }
 
 export function sfxCrash() {
-  tone(150, 0.28, 'sawtooth', 0.16, 48);
-  noiseBurst(0.22, 0.14, 300);
-  hapticNotify('ERROR');
+  tone(190, 0.26, 'triangle', 0.16, 48);
+  tone(380, 0.18, 'sine', 0.09, 90, 0.02);
+  noiseBurst(0.18, 0.11, 500);
+  hapticImpact('HEAVY');
 }
 
 export function sfxClick() {
