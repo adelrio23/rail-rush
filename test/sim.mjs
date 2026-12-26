@@ -90,12 +90,12 @@ function runSim(runs = 50, targetSec = 40) {
   const cheapestCosmetic = Math.min(...RUNNERS.map((r) => r.cost).filter((c) => c > 0), ...HOVERBOARDS.map((b) => b.cost).filter((c) => c > 0));
   const starter = createDefaultSave();
   const starterBoosters = Object.values(starter.stock).reduce((a, b) => a + b, 0);
-  console.log(`[sim] §14 tightened gate: starter=${starter.coins}c, starterBoosters=${starterBoosters}, avg/run=${avg.toFixed(1)}, max/run=${maxWallet}, cap=${ECONOMY.RUN_WALLET_CAP}, revive=${ECONOMY.REVIVE_COST} -> runs/coinRevive=${runsPerRevive.toFixed(1)}, cheapestBooster=${cheapestBooster} -> runs/booster=${runsPerBooster.toFixed(1)}, cheapestCosmetic=${cheapestCosmetic}`);
+  console.log(`[sim] §14 tightened gate: starter=${starter.coins}c, starterBoosters=${starterBoosters}, avg/run=${avg.toFixed(1)}, max/run=${maxWallet}, uncapped, revive=${ECONOMY.REVIVE_COST} -> runs/coinRevive=${runsPerRevive.toFixed(1)}, cheapestBooster=${cheapestBooster} -> runs/booster=${runsPerBooster.toFixed(1)}, cheapestCosmetic=${cheapestCosmetic}`);
   const fails = [];
   if (starter.coins > 20) fails.push('starter > 20');
   if (starterBoosters > 1) fails.push('> 1 starter booster');
   if (avg > 12) fails.push('avg/run > 12');
-  if (maxWallet > 18 || ECONOMY.RUN_WALLET_CAP > 20) fails.push('cap > 18');
+  if (ECONOMY.RUN_WALLET_CAP !== undefined) fails.push('hard run cap must stay removed');
   if (runsPerRevive < 10) fails.push('runs/coinRevive < 10');
   if (runsPerBooster < 7) fails.push('runs/booster < 7');
   if (cheapestCosmetic < 400) fails.push('cheapest cosmetic < 400');

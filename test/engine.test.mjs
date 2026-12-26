@@ -66,7 +66,7 @@ test('§9 once-ever first-play cue: one tiny cue, dismissed on first swipe, neve
   assert.equal(eng3.tutorialActive, false, 'Run 2+ shows zero tip');
 });
 
-test('§14 economy (tightened): starting 15 coins + 1 shield, 12 pickups = 1 wallet coin, capped run payout', () => {
+test('§14 economy (v1.0.1): starting 15 coins + 1 shield, 14 pickups = 1 wallet coin, uncapped run payout', () => {
   const save = createDefaultSave();
   assert.equal(save.coins, 15);
   assert.deepEqual(save.stock, { shield: 1, magnet: 0, jet: 0 });
@@ -87,17 +87,29 @@ test('§14 economy (tightened): starting 15 coins + 1 shield, 12 pickups = 1 wal
     eng.step(0.001);
   }
   assert.equal(eng.coinPickups, 25);
-  assert.equal(eng.runCoins, 2, '25 pickups -> 2 wallet coins');
+  assert.equal(ECONOMY.PICKUPS_PER_WALLET_COIN, 14);
+  assert.equal(ECONOMY.RUN_WALLET_CAP, undefined, 'v1.0.1: hard run cap removed');
+  assert.equal(eng.runCoins, 1, '25 pickups -> 1 wallet coin at 14 per coin');
 
-  // Run payout capped at 18
+  // v1.0.1: no run cap - a huge run pays pickups + growing distance bonus in full
   eng.runCoins = 500;
   eng.distance = 2500;
   eng.declineRevive.call(eng);
   eng.phase = 'revive';
   eng.declineRevive();
   assert.equal(eng.phase, 'gameover');
-  assert.equal(eng.runWalletPayout, 18, 'cap 18');
+  // distance bonus: 2 (200m+) + floor((2500-200)/1500) = 2 + 1 = 3
+  assert.equal(eng.runWalletPayout, 503, 'uncapped payout = 500 pickup coins + 3 distance coins');
   assert.equal(save.coins, 15 + eng.runWalletPayout);
+
+  // Distance bonus keeps the old early steps and grows slowly afterwards
+  const dist = (d) => {
+    const sv = createDefaultSave(); sv.tutorialSeen = true;
+    const e = new RailRushEngine(sv, { seed: 9 });
+    e.runCoins = 0; e.distance = d; e.phase = 'revive'; e.declineRevive();
+    return e.runWalletPayout;
+  };
+  assert.deepEqual([dist(50), dist(80), dist(200), dist(1699), dist(1700), dist(3200), dist(9200)], [0, 1, 2, 2, 3, 4, 8]);
 
   // Rewarded free power-up grants without spending coins
   eng.phase = 'running';

@@ -130,9 +130,9 @@ export const ECONOMY = {
   SHIELD_COST: 80,
   MAGNET_COST: 90,
   JET_COST: 100,
-  PICKUPS_PER_WALLET_COIN: 12,
-  DIST_BONUS_MAX: 2,
-  RUN_WALLET_CAP: 18,
+  PICKUPS_PER_WALLET_COIN: 14, // v1.0.1: 1 wallet coin per 14 pickups (was 12)
+  DIST_BONUS_EXTRA_EVERY_M: 1500, // v1.0.1: past 200m, +1 distance coin per extra 1500m, no ceiling
+  // v1.0.1: hard per-run wallet cap (was 18) removed.
   MAX_REVIVES_PER_RUN: 1,
 };
 
@@ -484,8 +484,10 @@ export class RailRushEngine {
 
   _finalizeGameOver() {
     this.phase = 'gameover';
-    const distBonus = Math.min(ECONOMY.DIST_BONUS_MAX, this.distance >= 200 ? 2 : (this.distance >= 80 ? 1 : 0));
-    const totalEarned = Math.min(ECONOMY.RUN_WALLET_CAP, this.runCoins + distBonus);
+    // v1.0.1: distance bonus keeps growing slowly past 200m (+1 per extra 1500m); no run cap.
+    const distBonus = (this.distance >= 200 ? 2 : (this.distance >= 80 ? 1 : 0))
+      + Math.floor(Math.max(0, this.distance - 200) / ECONOMY.DIST_BONUS_EXTRA_EVERY_M);
+    const totalEarned = this.runCoins + distBonus;
     this.runWalletPayout = totalEarned;
     this.save.coins += totalEarned;
     this.save.totalRuns += 1;
